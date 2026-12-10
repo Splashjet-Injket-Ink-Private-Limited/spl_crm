@@ -1,0 +1,199 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-10 15:30:00.000000",
+ "description": "Switches and keys for bringing incoming enquiries into the Enquiry doctype. Every source is off by default.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sources_section",
+  "enable_website",
+  "enable_indiamart",
+  "column_break_sources",
+  "enable_meta",
+  "enable_google_ads",
+  "website_section",
+  "website_secret",
+  "indiamart_section",
+  "indiamart_crm_key",
+  "column_break_indiamart",
+  "indiamart_last_fetched",
+  "meta_section",
+  "meta_app_secret",
+  "meta_verify_token",
+  "column_break_meta",
+  "meta_page_token",
+  "meta_graph_version",
+  "google_ads_section",
+  "google_ads_key",
+  "matching_section",
+  "repeat_window_days",
+  "column_break_matching",
+  "test_mode"
+ ],
+ "fields": [
+  {
+   "fieldname": "sources_section",
+   "fieldtype": "Section Break",
+   "label": "Sources",
+   "description": "Each source stays off until you tick it. Unticking stops it at once; nothing is deleted."
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_website",
+   "fieldtype": "Check",
+   "label": "Website Form"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_indiamart",
+   "fieldtype": "Check",
+   "label": "IndiaMART"
+  },
+  {
+   "fieldname": "column_break_sources",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_meta",
+   "fieldtype": "Check",
+   "label": "Meta Lead Ads (Facebook / Instagram)"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_google_ads",
+   "fieldtype": "Check",
+   "label": "Google Ads Lead Form"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "website_section",
+   "fieldtype": "Section Break",
+   "label": "Website Form"
+  },
+  {
+   "description": "Shared secret used to sign form submissions (HMAC-SHA256). Stored encrypted; give the same value to the web developer.",
+   "fieldname": "website_secret",
+   "fieldtype": "Password",
+   "label": "Website Signing Secret"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "indiamart_section",
+   "fieldtype": "Section Break",
+   "label": "IndiaMART"
+  },
+  {
+   "description": "IndiaMART Lead Manager CRM key. Stored encrypted.",
+   "fieldname": "indiamart_crm_key",
+   "fieldtype": "Password",
+   "label": "IndiaMART CRM Key"
+  },
+  {
+   "fieldname": "column_break_indiamart",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Set automatically after each successful pull. Clear it to fetch the last available window again; duplicates are skipped.",
+   "fieldname": "indiamart_last_fetched",
+   "fieldtype": "Datetime",
+   "label": "Last Fetched Up To"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "meta_section",
+   "fieldtype": "Section Break",
+   "label": "Meta Lead Ads"
+  },
+  {
+   "description": "Meta app secret, used to check the X-Hub-Signature-256 header. Stored encrypted.",
+   "fieldname": "meta_app_secret",
+   "fieldtype": "Password",
+   "label": "Meta App Secret"
+  },
+  {
+   "description": "Any string you choose; enter the same value in the Meta webhook setup. Stored encrypted.",
+   "fieldname": "meta_verify_token",
+   "fieldtype": "Password",
+   "label": "Meta Verify Token"
+  },
+  {
+   "fieldname": "column_break_meta",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Page access token used to read lead details from the Graph API. Stored encrypted.",
+   "fieldname": "meta_page_token",
+   "fieldtype": "Password",
+   "label": "Meta Page Access Token"
+  },
+  {
+   "description": "Graph API version, for example v23.0. Confirmed against Meta's documentation before the Meta step goes live.",
+   "fieldname": "meta_graph_version",
+   "fieldtype": "Data",
+   "label": "Meta Graph API Version"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "google_ads_section",
+   "fieldtype": "Section Break",
+   "label": "Google Ads Lead Form"
+  },
+  {
+   "description": "The webhook key entered in the Google Ads lead form. Stored encrypted.",
+   "fieldname": "google_ads_key",
+   "fieldtype": "Password",
+   "label": "Google Ads Webhook Key"
+  },
+  {
+   "fieldname": "matching_section",
+   "fieldtype": "Section Break",
+   "label": "Matching and Testing"
+  },
+  {
+   "default": "30",
+   "description": "An enquiry from the same phone or email within this many days is tagged Repeat Enquiry.",
+   "fieldname": "repeat_window_days",
+   "fieldtype": "Int",
+   "label": "Repeat Window (Days)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_matching",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Accept test submissions (for example Google Ads test leads). Leave off in normal use.",
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-10 15:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "SPL Enquiry",
+ "name": "Enquiry Integration Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "print": 0,
+   "read": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
