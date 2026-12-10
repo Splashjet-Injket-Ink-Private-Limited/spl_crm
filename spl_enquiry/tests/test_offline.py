@@ -66,11 +66,11 @@ class TestSettingsDocType(unittest.TestCase):
 
 	def test_controller_class_name_and_requirements(self):
 		with open(SETTINGS_PY) as f:
-			tree = ast.parse(f.read())
+			source = f.read()
+		tree = ast.parse(source)
 		classes = [n.name for n in tree.body if isinstance(n, ast.ClassDef)]
 		self.assertEqual(classes, ["EnquiryIntegrationSettings"])
 		# every secret named in SOURCE_REQUIREMENTS exists as a field
-		source = open(SETTINGS_PY).read()
 		for name in SECRETS:
 			self.assertIn(f'"{name}"', source)
 
