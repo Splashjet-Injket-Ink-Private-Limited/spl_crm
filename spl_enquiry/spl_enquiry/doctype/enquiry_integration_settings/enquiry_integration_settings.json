@@ -25,6 +25,7 @@
   "column_break_meta",
   "meta_page_token",
   "meta_graph_version",
+  "meta_page_ids",
   "google_ads_section",
   "google_ads_key",
   "matching_section",
@@ -130,10 +131,16 @@
    "label": "Meta Page Access Token"
   },
   {
-   "description": "Graph API version, for example v23.0. Confirmed against Meta's documentation before the Meta step goes live.",
+   "description": "Graph API version. Leave blank to use v27.0 (latest on 2026-12-10).",
    "fieldname": "meta_graph_version",
    "fieldtype": "Data",
    "label": "Meta Graph API Version"
+  },
+  {
+   "description": "Facebook Page IDs whose lead forms the hourly check reads, one per line. Leave blank when the token above is a Page access token (its own Page is used).",
+   "fieldname": "meta_page_ids",
+   "fieldtype": "Small Text",
+   "label": "Meta Page IDs"
   },
   {
    "collapsible": 1,
@@ -175,7 +182,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 15:30:00.000000",
+ "modified": "2026-12-10 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "SPL Enquiry",
  "name": "Enquiry Integration Settings",
