@@ -19,7 +19,7 @@ SETTINGS_PY = SETTINGS_JSON[:-5] + ".py"
 SWITCHES = ("enable_website", "enable_indiamart", "enable_meta", "enable_google_ads")
 SECRETS = (
 	"website_secret",
-	"indiamart_crm_key",
+	"indiamart_push_token",
 	"meta_app_secret",
 	"meta_verify_token",
 	"meta_page_token",
@@ -56,7 +56,7 @@ class TestSettingsDocType(unittest.TestCase):
 			self.assertEqual(self.fields[name]["fieldtype"], "Password", name)
 
 	def test_other_fields(self):
-		self.assertEqual(self.fields["indiamart_last_fetched"]["fieldtype"], "Datetime")
+		self.assertNotIn("indiamart_last_fetched", self.fields)  # push only, nothing is polled
 		self.assertEqual(self.fields["meta_graph_version"]["fieldtype"], "Data")
 		self.assertEqual(self.fields["repeat_window_days"]["fieldtype"], "Int")
 		self.assertEqual(self.fields["repeat_window_days"]["default"], "30")

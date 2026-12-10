@@ -16,16 +16,13 @@
   "website_section",
   "website_secret",
   "indiamart_section",
-  "indiamart_crm_key",
-  "column_break_indiamart",
-  "indiamart_last_fetched",
+  "indiamart_push_token",
   "meta_section",
   "meta_app_secret",
   "meta_verify_token",
   "column_break_meta",
   "meta_page_token",
   "meta_graph_version",
-  "meta_page_ids",
   "google_ads_section",
   "google_ads_key",
   "matching_section",
@@ -87,20 +84,10 @@
    "label": "IndiaMART"
   },
   {
-   "description": "IndiaMART Lead Manager CRM key. Stored encrypted.",
-   "fieldname": "indiamart_crm_key",
+   "description": "A long random string you choose (at least 32 characters). It is the secret part of the push URL given to IndiaMART: https://erp.splashjetink.com/api/method/spl_enquiry.api.indiamart.push?token=<this value>. Stored encrypted.",
+   "fieldname": "indiamart_push_token",
    "fieldtype": "Password",
-   "label": "IndiaMART CRM Key"
-  },
-  {
-   "fieldname": "column_break_indiamart",
-   "fieldtype": "Column Break"
-  },
-  {
-   "description": "Set automatically after each successful pull. Clear it to fetch the last available window again; duplicates are skipped.",
-   "fieldname": "indiamart_last_fetched",
-   "fieldtype": "Datetime",
-   "label": "Last Fetched Up To"
+   "label": "IndiaMART Push Token"
   },
   {
    "collapsible": 1,
@@ -135,12 +122,6 @@
    "fieldname": "meta_graph_version",
    "fieldtype": "Data",
    "label": "Meta Graph API Version"
-  },
-  {
-   "description": "Facebook Page IDs whose lead forms the hourly check reads, one per line. Leave blank when the token above is a Page access token (its own Page is used).",
-   "fieldname": "meta_page_ids",
-   "fieldtype": "Small Text",
-   "label": "Meta Page IDs"
   },
   {
    "collapsible": 1,
@@ -182,7 +163,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 18:00:00.000000",
+ "modified": "2026-12-10 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "SPL Enquiry",
  "name": "Enquiry Integration Settings",

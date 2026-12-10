@@ -2,8 +2,7 @@
 
 How it works:
 - **Real time (push):** within a few minutes of someone submitting a lead form, Meta calls our webhook. We read that lead from the Graph API and save it as an Enquiry.
-- **Hourly safety net (pull):** every hour, the last 48 hours of leads are read from every lead form on the Page. Any lead the webhook missed is saved; leads already saved are skipped.
-- **Older leads:** Enquiry Integration Settings has a **Fetch past Meta leads** button that brings in 1–90 days of history.
+- **Push only:** nothing polls Meta. If our server is down, Meta retries each delivery for up to 36 hours.
 
 Nothing runs until **Meta Lead Ads** is ticked in Enquiry Integration Settings.
 
@@ -34,7 +33,7 @@ Existing-party matching (Existing Customer / Lead / Contact / Repeat Enquiry) ru
 2. **Choose a Verify Token:** any long random string you make up.
 3. **Get a token** with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement` and `ads_management`:
    - a long-lived **Page access token**, or
-   - a Business Manager **System User** token (does not expire). If you use a System User token, also fill in **Meta Page IDs**.
+   - a Business Manager **System User** token (does not expire).
 4. **Fill in ERP** (Enquiry Integration Settings):
    - Meta App Secret, Meta Verify Token, Meta Page Access Token.
    - Graph version: leave blank (v27.0).
@@ -52,7 +51,7 @@ Existing-party matching (Existing Customer / Lead / Contact / Repeat Enquiry) ru
 
 Go to **Integration Request**, filter Service:
 - `SPL Enquiry: Meta Webhook`: every notification Meta sent.
-- `SPL Enquiry: Meta Lead Ads`: every lead read, plus each hourly pull with a summary (forms, leads, saved, already_saved, failed).
+- `SPL Enquiry: Meta Lead Ads`: every lead read from the Graph API.
 
 A rejected or expired token also writes an **Error Log** titled "spl_enquiry: Meta token rejected or expired".
 

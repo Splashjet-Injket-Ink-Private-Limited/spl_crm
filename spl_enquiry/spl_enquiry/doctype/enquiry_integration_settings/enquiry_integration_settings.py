@@ -8,7 +8,7 @@ from frappe.model.document import Document
 # (enable checkbox, label, Password fields that must be set before it can be switched on)
 SOURCE_REQUIREMENTS = (
 	("enable_website", "Website Form", ("website_secret",)),
-	("enable_indiamart", "IndiaMART", ("indiamart_crm_key",)),
+	("enable_indiamart", "IndiaMART", ("indiamart_push_token",)),
 	("enable_meta", "Meta Lead Ads", ("meta_app_secret", "meta_verify_token", "meta_page_token")),
 	("enable_google_ads", "Google Ads Lead Form", ("google_ads_key",)),
 )

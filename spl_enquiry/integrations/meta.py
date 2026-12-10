@@ -5,20 +5,15 @@ submitted, on Facebook or on Instagram (Instagram lead ads are delivered through
 Facebook Page). The webhook only carries the lead's id, so fetch_lead() reads the lead from the
 Graph API in a background job and saves it through create_enquiry().
 
-Safety net: every hour sweep() reads the last SWEEP_HOURS of leads from every lead form of the
-Page(s) and saves any the webhook missed (leads already saved are skipped without a Graph call
-per lead). A System Manager can also bring in older leads (up to 90 days) with backfill().
+Push only: nothing polls Meta. If our server is down, Meta retries a delivery for up to 36 hours.
 
 Graph API (checked against developers.facebook.com, 2026-12-10):
     GET /{version}/{lead_id}?fields=...                  one lead
-    GET /{version}/{page_id}/leadgen_forms               the Page's lead forms
-    GET /{version}/{form_id}/leads?filtering=[time_created > t]
 Latest version on that date: v27.0. The token is only ever sent to graph.facebook.com and is
 never written to a log: request errors are logged by type only, Graph errors by code and message.
 """
 
 import datetime
-import json
 import zoneinfo
 
 import frappe
@@ -48,8 +43,6 @@ LEAD_FIELDS = (
 BASE_LEAD_FIELDS = "id,created_time,field_data,ad_id,form_id"
 
 TOKEN_ERROR_CODE = 190
-SWEEP_HOURS = 48  # Meta retries a failed webhook for up to 36 hours
-BACKFILL_MAX_DAYS = 90
 MAX_TEXT = 2000
 MAX_MESSAGE = 10000
 
@@ -223,19 +216,6 @@ def _get(url, params, token):
 	return body
 
 
-def _paged(url, params, token, limit_pages=200):
-	"""Yield items across Graph pages. The 'next' link carries the token, so only its cursor is used."""
-	params = dict(params or {})
-	for _ in range(limit_pages):
-		body = _get(url, params, token)
-		yield from body.get("data") or []
-		paging = body.get("paging") or {}
-		after = (paging.get("cursors") or {}).get("after")
-		if not (after and paging.get("next")):
-			return
-		params["after"] = after
-
-
 def get_lead(lead_id, token, version):
 	url = f"{GRAPH_HOST}/{version}/{lead_id}"
 	try:
@@ -310,74 +290,3 @@ def _fail(log_name, e):
 	if e.code == TOKEN_ERROR_CODE:
 		frappe.log_error(title="spl_enquiry: Meta token rejected or expired", message=str(e))
 	frappe.db.commit()
-
-
-# ---------------------------------------------------------------- hourly sweep + manual backfill
-
-
-def sweep():
-	"""Scheduler entry (hourly). Does nothing unless Meta Lead Ads is switched on."""
-	if not is_enabled("meta"):
-		return
-	_enqueue_pull(hours=SWEEP_HOURS)
-
-
-@frappe.whitelist(methods=["POST"])
-def backfill(days=7):
-	"""Bring in Meta leads from the last `days` days (1-90). System Manager only."""
-	frappe.only_for("System Manager")
-	if not is_enabled("meta"):
-		frappe.throw("Switch on Meta Lead Ads first.")
-	days = max(1, min(int(days or 7), BACKFILL_MAX_DAYS))
-	_enqueue_pull(hours=days * 24)
-	return {"queued": True, "days": days}
-
-
-def _enqueue_pull(hours):
-	frappe.enqueue(
-		"spl_enquiry.integrations.meta.run_pull",
-		queue="long",
-		timeout=3600,
-		job_id="spl_enquiry_meta_pull",
-		deduplicate=True,
-		hours=int(hours),
-	)
-
-
-def page_ids(token, version):
-	raw = frappe.db.get_single_value(DOCTYPE, "meta_page_ids") or ""
-	configured = [p.strip() for p in raw.replace(",", "\n").split("\n") if p.strip()]
-	if configured:
-		return configured
-	# a Page access token answers /me with the Page itself
-	return [str(_get(f"{GRAPH_HOST}/{version}/me", {"fields": "id"}, token)["id"])]
-
-
-def run_pull(hours=SWEEP_HOURS):
-	if not is_enabled("meta"):
-		return {"skipped": "switched off"}
-	token, version = get_secret("meta_page_token"), graph_version()
-	since = int((datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=int(hours))).timestamp())
-	summary = {"hours": int(hours), "forms": 0, "leads": 0, "saved": 0, "already_saved": 0, "failed": 0}
-	log_name = integration_log.start(LOG_SOURCE, data={"pull_hours": int(hours), "since_unix": since}, request_id=f"pull since {since}")
-	frappe.db.commit()
-	filtering = json.dumps([{"field": "time_created", "operator": "GREATER_THAN", "value": since}])
-	try:
-		for page_id in page_ids(token, version):
-			for form in _paged(f"{GRAPH_HOST}/{version}/{page_id}/leadgen_forms", {"fields": "id,name,status", "limit": 100}, token):
-				summary["forms"] += 1
-				params = {"fields": LEAD_FIELDS, "filtering": filtering, "limit": 100}
-				for lead in _paged(f"{GRAPH_HOST}/{version}/{form['id']}/leads", params, token):
-					summary["leads"] += 1
-					if already_saved(lead.get("id")):
-						summary["already_saved"] += 1
-						continue
-					lead.setdefault("form_id", form["id"])
-					result = _save(lead, {"form_name": form.get("name"), "pulled": True})
-					summary["saved" if "enquiry" in result else "failed"] += 1
-	except GraphError as e:
-		_fail(log_name, GraphError(f"{e} (stopped after {summary})", code=e.code, http_status=e.http_status))
-		return {**summary, **e.public()}
-	integration_log.complete(log_name, output=summary)
-	frappe.db.commit()
-	return summary
