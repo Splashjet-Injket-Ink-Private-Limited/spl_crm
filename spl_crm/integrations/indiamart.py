@@ -1,4 +1,4 @@
-"""IndiaMART Lead Manager -> Enquiry: lead mapping for the Push API (spl_enquiry.api.indiamart.push).
+"""IndiaMART Lead Manager -> Enquiry: lead mapping for the Push API (spl_crm.api.indiamart.push).
 
 Docs checked 2026-12-10 (page updated June 1, 2026):
 https://dev-help.indiamart.com/knowledge-base/integration-of-indiamarts-lead-manager-crm-push-api-with-third-party-crms-real-time-push-of-leads/

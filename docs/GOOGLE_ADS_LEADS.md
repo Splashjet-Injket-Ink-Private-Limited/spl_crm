@@ -8,11 +8,11 @@ Google sends each lead to us the moment the form is submitted. Nothing polls Goo
    - Enter a long random **Google Ads Webhook Key**, for example from `openssl rand -hex 24`.
    - Tick **Google Ads** and save.
 2. **In Google Ads:** open the lead form asset → **Webhook integration (optional)**.
-   - Webhook URL: `https://erp.splashjetink.com/api/method/spl_enquiry.api.google_ads.webhook`
+   - Webhook URL: `https://erp.splashjetink.com/api/method/spl_crm.api.google_ads.webhook`
    - Key: the same key as in ERP.
    - Press **Send test data**, then save the form.
    - Do this on every lead form you use.
-3. **Check:** in ERP open **Integration Request**, Service `SPL Enquiry: Google Ads Lead Form`. The test lead appears there marked `test_lead`. Test leads are **not** saved as Enquiries.
+3. **Check:** in ERP open **Integration Request**, Service `SPL CRM: Google Ads Lead Form`. The test lead appears there marked `test_lead`. Test leads are **not** saved as Enquiries.
 
 ## What is saved
 

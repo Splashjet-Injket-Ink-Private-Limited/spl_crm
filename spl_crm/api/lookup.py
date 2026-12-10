@@ -6,8 +6,8 @@ enquiry_existing_party): same arguments, same JSON shape. Switching the banner o
 
 import frappe
 
-from spl_enquiry import matching
-from spl_enquiry.utils.settings import repeat_window_days
+from spl_crm import matching
+from spl_crm.utils.settings import repeat_window_days
 
 
 @frappe.whitelist(methods=["GET", "POST"])

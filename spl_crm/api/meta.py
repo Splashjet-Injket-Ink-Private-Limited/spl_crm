@@ -1,7 +1,7 @@
 """Meta Lead Ads webhook (Facebook and Instagram lead forms).
 
 URL to enter in the Meta App Dashboard -> Webhooks -> Page -> field "leadgen":
-    https://erp.splashjetink.com/api/method/spl_enquiry.api.meta.webhook
+    https://erp.splashjetink.com/api/method/spl_crm.api.meta.webhook
 
 GET  verification: Meta sends hub.mode=subscribe, hub.verify_token, hub.challenge. If the token
      matches "Meta Verify Token" in Enquiry Integration Settings, the challenge is returned as
@@ -10,7 +10,7 @@ POST lead notification: the X-Hub-Signature-256 header ("sha256=<hex>", HMAC-SHA
      body with the App Secret) is checked first; a bad or missing signature gets 403 and nothing
      is stored. The body is kept in an Integration Request, one background job per lead id is
      queued, and 200 is returned at once. The job reads the lead from the Graph API
-     (spl_enquiry.integrations.meta.fetch_lead).
+     (spl_crm.integrations.meta.fetch_lead).
 
 Switched off -> 404 for both. Meta retries failed deliveries for up to 36 hours, and the same lead
 id never creates a second Enquiry.
@@ -25,9 +25,9 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from werkzeug.wrappers import Response
 
-from spl_enquiry.integrations import meta as meta_leads
-from spl_enquiry.utils import integration_log
-from spl_enquiry.utils.settings import get_secret, is_enabled
+from spl_crm.integrations import meta as meta_leads
+from spl_crm.utils import integration_log
+from spl_crm.utils.settings import get_secret, is_enabled
 
 SIGNATURE_HEADER = "X-Hub-Signature-256"
 MAX_BODY_BYTES = 1024 * 1024  # Meta may batch up to 1000 updates in one call

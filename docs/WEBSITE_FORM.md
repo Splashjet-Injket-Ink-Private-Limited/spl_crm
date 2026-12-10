@@ -6,7 +6,7 @@ Each form submission on the website becomes an **Enquiry** in the ERP. The ERP t
 
 ```
 Visitor's browser ──POST──▶ YOUR website server ──signed POST──▶ ERP
-   (no secret here)          (holds the secret)                 /api/method/spl_enquiry.api.website.submit
+   (no secret here)          (holds the secret)                 /api/method/spl_crm.api.website.submit
 ```
 
 - **Never put the secret in browser JavaScript.** Anyone can read it there and send fake enquiries.
@@ -18,7 +18,7 @@ Visitor's browser ──POST──▶ YOUR website server ──signed POST─�
 
 | | |
 |---|---|
-| URL | `https://erp.splashjetink.com/api/method/spl_enquiry.api.website.submit` |
+| URL | `https://erp.splashjetink.com/api/method/spl_crm.api.website.submit` |
 | Method | `POST` only |
 | Headers | `Content-Type: application/json`, `X-SPL-Signature: sha256=<hex>` |
 | Body | JSON object, at most 64 KB |
@@ -130,7 +130,7 @@ app.post("/enquiry-relay", async (req, res) => {
   const raw = JSON.stringify(body);                       // sign EXACTLY these bytes
   const sig = "sha256=" + crypto.createHmac("sha256", process.env.SPL_WEBSITE_SECRET).update(raw).digest("hex");
   try {
-    const r = await fetch("https://erp.splashjetink.com/api/method/spl_enquiry.api.website.submit", {
+    const r = await fetch("https://erp.splashjetink.com/api/method/spl_crm.api.website.submit", {
       method: "POST", headers: { "Content-Type": "application/json", "X-SPL-Signature": sig }, body: raw,
     });
     res.status(r.ok ? 200 : 502).json({ ok: r.ok });
@@ -150,7 +150,7 @@ $in["visitor_ip"] = $_SERVER["REMOTE_ADDR"] ?? "";          // or the CDN's clie
 $in["visitor_user_agent"] = $_SERVER["HTTP_USER_AGENT"] ?? "";
 $raw = json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $sig = "sha256=" . hash_hmac("sha256", $raw, getenv("SPL_WEBSITE_SECRET"));
-$ch = curl_init("https://erp.splashjetink.com/api/method/spl_enquiry.api.website.submit");
+$ch = curl_init("https://erp.splashjetink.com/api/method/spl_crm.api.website.submit");
 curl_setopt_array($ch, [
   CURLOPT_POST => true, CURLOPT_POSTFIELDS => $raw, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
   CURLOPT_HTTPHEADER => ["Content-Type: application/json", "X-SPL-Signature: $sig"],
@@ -168,7 +168,7 @@ echo json_encode(["ok" => $code === 200]);
 SECRET='paste-the-website-secret'      # from Enquiry Integration Settings
 BODY='{"submission_id":"'"$(cat /proc/sys/kernel/random/uuid)"'","name":"Test Person","phone":"9876543210","email":"test@example.com","message":"Test enquiry, please ignore","consent_response":true,"page_url":"https://example.com/contact"}'
 SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')"
-curl -sS -X POST 'https://erp.splashjetink.com/api/method/spl_enquiry.api.website.submit' \
+curl -sS -X POST 'https://erp.splashjetink.com/api/method/spl_crm.api.website.submit' \
   -H 'Content-Type: application/json' -H "X-SPL-Signature: $SIG" --data-binary "$BODY"
 # expected: {"ok": true}
 ```

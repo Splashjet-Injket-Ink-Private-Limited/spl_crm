@@ -1,4 +1,4 @@
-# SPL Enquiry
+# SPL CRM
 
 Brings incoming enquiries from external sources into the existing **Enquiry** doctype on
 erp.splashjetink.com and tags each one as a new or an existing party.

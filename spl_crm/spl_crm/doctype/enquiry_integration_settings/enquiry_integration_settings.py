@@ -19,7 +19,7 @@ PASSWORD_FIELDS = tuple(sorted({f for _check, _label, fields in SOURCE_REQUIREME
 class EnquiryIntegrationSettings(Document):
 	"""On/off switches and encrypted keys for every enquiry source.
 
-	Read through spl_enquiry.utils.settings, never directly. System Manager only.
+	Read through spl_crm.utils.settings, never directly. System Manager only.
 	"""
 
 	def validate(self):

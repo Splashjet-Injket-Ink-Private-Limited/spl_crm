@@ -1,6 +1,6 @@
 """Website / landing-page form -> Enquiry.
 
-POST /api/method/spl_enquiry.api.website.submit
+POST /api/method/spl_crm.api.website.submit
     Header  X-SPL-Signature: sha256=<hex HMAC-SHA256 of the raw request body, key = website_secret>
     Body    JSON (see docs/WEBSITE_FORM.md)
 
@@ -25,9 +25,9 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import now_datetime
 from werkzeug.wrappers import Response
 
-from spl_enquiry.enquiry_service import EnquiryError, create_enquiry
-from spl_enquiry.utils import integration_log
-from spl_enquiry.utils.settings import get_secret, is_enabled
+from spl_crm.enquiry_service import EnquiryError, create_enquiry
+from spl_crm.utils import integration_log
+from spl_crm.utils.settings import get_secret, is_enabled
 
 SOURCE = "Website"
 SIGNATURE_HEADER = "X-SPL-Signature"

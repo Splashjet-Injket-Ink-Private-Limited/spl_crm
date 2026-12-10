@@ -22,10 +22,10 @@ from contextlib import contextmanager
 import frappe
 from frappe.utils import get_datetime, getdate, now_datetime
 
-from spl_enquiry import matching
-from spl_enquiry.utils import integration_log
-from spl_enquiry.utils.redact import redact
-from spl_enquiry.utils.settings import repeat_window_days
+from spl_crm import matching
+from spl_crm.utils import integration_log
+from spl_crm.utils.redact import redact
+from spl_crm.utils.settings import repeat_window_days
 
 DOCTYPE = "Enquiry"
 LOCK_TIMEOUT_SECONDS = 10
@@ -93,7 +93,7 @@ def normalise_contact_fields(values, normalize, country_code="91", national_leng
 
 def lock_name(source, ref_id):
 	# MariaDB lock names are limited to 64 characters
-	return "spl_enquiry:" + hashlib.sha1(f"{source}|{ref_id}".encode()).hexdigest()[:40]
+	return "spl_crm:" + hashlib.sha1(f"{source}|{ref_id}".encode()).hexdigest()[:40]
 
 
 def payload_text(raw):
@@ -217,5 +217,5 @@ def _tag(doc):
 		)
 		doc.update(matching.tag_values(result))
 	except Exception:
-		frappe.log_error(title="spl_enquiry: matching failed", reference_doctype=DOCTYPE)
+		frappe.log_error(title="spl_crm: matching failed", reference_doctype=DOCTYPE)
 		doc.sync_error = "Matching failed; see Error Log. Enquiry saved untagged."

@@ -1,5 +1,5 @@
-app_name = "spl_enquiry"
-app_title = "SPL Enquiry"
+app_name = "spl_crm"
+app_title = "SPL CRM"
 app_publisher = "Splashjet Ink"
 app_description = "Incoming enquiry integrations (website form, IndiaMART, Meta Lead Ads, Google Ads) into the Enquiry doctype"
 app_email = "support@splashjetink.com"

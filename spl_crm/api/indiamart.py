@@ -2,7 +2,7 @@
 
 URL to enter in IndiaMART Seller Panel -> Lead Manager -> (three dots) -> Import/Export Leads ->
 Push API -> Other:
-    https://erp.splashjetink.com/api/method/spl_enquiry.api.indiamart.push?token=<IndiaMART Push Token>
+    https://erp.splashjetink.com/api/method/spl_crm.api.indiamart.push?token=<IndiaMART Push Token>
 
 IndiaMART offers no signature, so the token in the URL is the only proof the call is theirs. Use a
 long random value and treat the whole URL as a secret.
@@ -20,10 +20,10 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from werkzeug.wrappers import Response
 
-from spl_enquiry.enquiry_service import EnquiryError, create_enquiry
-from spl_enquiry.integrations import indiamart as im
-from spl_enquiry.utils import integration_log
-from spl_enquiry.utils.settings import get_secret, is_enabled
+from spl_crm.enquiry_service import EnquiryError, create_enquiry
+from spl_crm.integrations import indiamart as im
+from spl_crm.utils import integration_log
+from spl_crm.utils.settings import get_secret, is_enabled
 
 LOG_SOURCE = "IndiaMART"
 MAX_BODY_BYTES = 256 * 1024

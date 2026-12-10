@@ -9,7 +9,7 @@ from unittest import mock
 
 import frappe
 
-from spl_enquiry.api import website as w
+from spl_crm.api import website as w
 
 SECRET = "test-secret-value"
 NOW = datetime.datetime(2026, 12, 10, 16, 0, 0)

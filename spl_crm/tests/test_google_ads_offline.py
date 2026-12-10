@@ -9,8 +9,8 @@ from unittest import mock
 
 import frappe
 
-from spl_enquiry.api import google_ads as g
-from spl_enquiry.utils.redact import redact
+from spl_crm.api import google_ads as g
+from spl_crm.utils.redact import redact
 
 KEY = "g-key-1234567890"
 

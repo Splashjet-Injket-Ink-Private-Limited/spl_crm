@@ -1,7 +1,7 @@
 """Offline tests for enquiry_service and matching: no site, no database (Frappe calls are mocked).
 
-    cd /home/frappe/frappe-bench/apps/spl_enquiry
-    PYTHONPATH=../splinh ../../env/bin/python -m unittest discover -s spl_enquiry/tests -t . -v
+    cd /home/frappe/frappe-bench/apps/spl_crm
+    PYTHONPATH=../splinh ../../env/bin/python -m unittest discover -s spl_crm/tests -t . -v
 """
 
 import datetime
@@ -13,8 +13,8 @@ from unittest import mock
 import frappe
 from splinh.custom.phone_normalize import normalize_phone_key
 
-from spl_enquiry import enquiry_service as svc
-from spl_enquiry import matching
+from spl_crm import enquiry_service as svc
+from spl_crm import matching
 
 SOURCES = "Website\nIndiamart-Enquiry\nIndiamart-Buy Leads\nFacebook Form\nInstagram Form\nGoogle Ads Lead Form"
 SUB_SOURCES = "\nDirect Enquiry\nBuyLead\nCall\nLead Form"

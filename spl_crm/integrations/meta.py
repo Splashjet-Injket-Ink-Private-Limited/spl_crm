@@ -1,6 +1,6 @@
 """Meta (Facebook / Instagram) Lead Ads -> Enquiry.
 
-Real time: Meta calls spl_enquiry.api.meta.webhook within a few minutes of a lead form being
+Real time: Meta calls spl_crm.api.meta.webhook within a few minutes of a lead form being
 submitted, on Facebook or on Instagram (Instagram lead ads are delivered through the linked
 Facebook Page). The webhook only carries the lead's id, so fetch_lead() reads the lead from the
 Graph API in a background job and saves it through create_enquiry().
@@ -20,9 +20,9 @@ import frappe
 import requests
 from frappe.utils import get_system_timezone
 
-from spl_enquiry.enquiry_service import create_enquiry
-from spl_enquiry.utils import integration_log
-from spl_enquiry.utils.settings import DOCTYPE, get_secret, is_enabled
+from spl_crm.enquiry_service import create_enquiry
+from spl_crm.utils import integration_log
+from spl_crm.utils.settings import DOCTYPE, get_secret, is_enabled
 
 GRAPH_HOST = "https://graph.facebook.com"
 DEFAULT_GRAPH_VERSION = "v27.0"
@@ -231,10 +231,10 @@ def get_lead(lead_id, token, version):
 
 def enqueue_fetch(value):
 	frappe.enqueue(
-		"spl_enquiry.integrations.meta.fetch_lead",
+		"spl_crm.integrations.meta.fetch_lead",
 		queue="default",
 		timeout=300,
-		job_id=f"spl_enquiry_meta_lead_{value['leadgen_id']}",
+		job_id=f"spl_crm_meta_lead_{value['leadgen_id']}",
 		deduplicate=True,
 		leadgen_id=value["leadgen_id"],
 		notification=value,
@@ -288,5 +288,5 @@ def _save(lead, notification, log_name=None):
 def _fail(log_name, e):
 	integration_log.fail(log_name, error=e.public())
 	if e.code == TOKEN_ERROR_CODE:
-		frappe.log_error(title="spl_enquiry: Meta token rejected or expired", message=str(e))
+		frappe.log_error(title="spl_crm: Meta token rejected or expired", message=str(e))
 	frappe.db.commit()

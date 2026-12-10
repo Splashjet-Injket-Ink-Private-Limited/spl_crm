@@ -9,8 +9,8 @@ from unittest import mock
 
 import frappe
 
-from spl_enquiry.api import meta as api
-from spl_enquiry.integrations import meta as m
+from spl_crm.api import meta as api
+from spl_crm.integrations import meta as m
 
 SECRET = "app-secret"
 VERIFY = "my-verify-token"

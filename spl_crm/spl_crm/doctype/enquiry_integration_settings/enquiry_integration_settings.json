@@ -84,7 +84,7 @@
    "label": "IndiaMART"
   },
   {
-   "description": "A long random string you choose (at least 32 characters). It is the secret part of the push URL given to IndiaMART: https://erp.splashjetink.com/api/method/spl_enquiry.api.indiamart.push?token=<this value>. Stored encrypted.",
+   "description": "A long random string you choose (at least 32 characters). It is the secret part of the push URL given to IndiaMART: https://erp.splashjetink.com/api/method/spl_crm.api.indiamart.push?token=<this value>. Stored encrypted.",
    "fieldname": "indiamart_push_token",
    "fieldtype": "Password",
    "label": "IndiaMART Push Token"
@@ -165,7 +165,7 @@
  "links": [],
  "modified": "2026-12-10 19:00:00.000000",
  "modified_by": "Administrator",
- "module": "SPL Enquiry",
+ "module": "SPL CRM",
  "name": "Enquiry Integration Settings",
  "owner": "Administrator",
  "permissions": [

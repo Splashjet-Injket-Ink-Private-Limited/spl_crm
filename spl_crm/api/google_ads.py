@@ -1,7 +1,7 @@
 """Google Ads lead form webhook -> Enquiry, in real time.
 
 URL and key to enter in Google Ads -> lead form asset -> "Webhook integration (optional)":
-    URL  https://erp.splashjetink.com/api/method/spl_enquiry.api.google_ads.webhook
+    URL  https://erp.splashjetink.com/api/method/spl_crm.api.google_ads.webhook
     Key  the "Google Ads Key" from Enquiry Integration Settings
 
 Docs checked 2026-12-10: developers.google.com/google-ads/webhook/docs/implementation
@@ -27,9 +27,9 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import get_system_timezone
 from werkzeug.wrappers import Response
 
-from spl_enquiry.enquiry_service import EnquiryError, create_enquiry
-from spl_enquiry.utils import integration_log
-from spl_enquiry.utils.settings import get_secret, is_enabled
+from spl_crm.enquiry_service import EnquiryError, create_enquiry
+from spl_crm.utils import integration_log
+from spl_crm.utils.settings import get_secret, is_enabled
 
 SOURCE = "Google Ads Lead Form"
 SUB_SOURCE = "Lead Form"

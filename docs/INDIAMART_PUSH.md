@@ -9,9 +9,9 @@ IndiaMART sends each new lead to us the moment it arrives. Nothing polls IndiaMA
    - Tick **IndiaMART** and save.
 2. **In IndiaMART:** seller.indiamart.com → Lead Manager → ⋮ → **Import/Export Leads** → **Push API**.
    - Choose **Other**, enter platform name `Splashjet ERP` and this URL:
-     `https://erp.splashjetink.com/api/method/spl_enquiry.api.indiamart.push?token=<your token>`
+     `https://erp.splashjetink.com/api/method/spl_crm.api.indiamart.push?token=<your token>`
    - Confirm with the OTP sent to the primary mobile.
-3. **Test:** press **Test** in the IndiaMART panel, then check **Integration Request** (Service `SPL Enquiry: IndiaMART`) in ERP.
+3. **Test:** press **Test** in the IndiaMART panel, then check **Integration Request** (Service `SPL CRM: IndiaMART`) in ERP.
 
 IndiaMART offers no signature, so **the URL is the password**. Share it with no one. If it leaks, change the token in ERP and update the URL in IndiaMART.
 

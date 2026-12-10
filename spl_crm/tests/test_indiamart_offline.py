@@ -9,8 +9,8 @@ from unittest import mock
 
 import frappe
 
-from spl_enquiry.api import indiamart as api
-from spl_enquiry.integrations import indiamart as im
+from spl_crm.api import indiamart as api
+from spl_crm.integrations import indiamart as im
 
 SAMPLE = {
 	"UNIQUE_QUERY_ID": "2797456213",
@@ -155,7 +155,7 @@ class TestPushEndpoint(unittest.TestCase):
 
 class TestNoPolling(unittest.TestCase):
 	def test_no_scheduled_jobs(self):
-		from spl_enquiry import hooks
+		from spl_crm import hooks
 
 		self.assertFalse(getattr(hooks, "scheduler_events", None))
 

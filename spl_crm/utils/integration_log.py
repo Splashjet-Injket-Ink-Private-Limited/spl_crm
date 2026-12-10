@@ -9,9 +9,9 @@ import json
 
 import frappe
 
-from spl_enquiry.utils.redact import redact
+from spl_crm.utils.redact import redact
 
-SERVICE_PREFIX = "SPL Enquiry"
+SERVICE_PREFIX = "SPL CRM"
 
 
 def _as_text(value):
@@ -42,7 +42,7 @@ def start(source, data=None, request_headers=None, request_id=None, is_remote_re
 		).insert(ignore_permissions=True)
 		return doc.name
 	except Exception:
-		frappe.log_error(title="spl_enquiry: could not create Integration Request")
+		frappe.log_error(title="spl_crm: could not create Integration Request")
 		return None
 
 
@@ -68,4 +68,4 @@ def _finish(name, status, output=None, error=None, reference_doctype=None, refer
 	try:
 		frappe.db.set_value("Integration Request", name, values, update_modified=True)
 	except Exception:
-		frappe.log_error(title="spl_enquiry: could not update Integration Request")
+		frappe.log_error(title="spl_crm: could not update Integration Request")

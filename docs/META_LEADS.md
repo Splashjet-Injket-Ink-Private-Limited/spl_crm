@@ -39,7 +39,7 @@ Existing-party matching (Existing Customer / Lead / Contact / Repeat Enquiry) ru
    - Graph version: leave blank (v27.0).
    - Then tick **Meta Lead Ads** and save.
 5. **Add the webhook in Meta:** App Dashboard → Webhooks → **Page** → Subscribe.
-   - Callback URL: `https://erp.splashjetink.com/api/method/spl_enquiry.api.meta.webhook`
+   - Callback URL: `https://erp.splashjetink.com/api/method/spl_crm.api.meta.webhook`
    - Verify token: the same string as step 2.
    - Then subscribe to the field **leadgen**.
 6. **Subscribe the Page to the app:**
@@ -50,10 +50,10 @@ Existing-party matching (Existing Customer / Lead / Contact / Repeat Enquiry) ru
 ## Where to look when something is wrong
 
 Go to **Integration Request**, filter Service:
-- `SPL Enquiry: Meta Webhook`: every notification Meta sent.
-- `SPL Enquiry: Meta Lead Ads`: every lead read from the Graph API.
+- `SPL CRM: Meta Webhook`: every notification Meta sent.
+- `SPL CRM: Meta Lead Ads`: every lead read from the Graph API.
 
-A rejected or expired token also writes an **Error Log** titled "spl_enquiry: Meta token rejected or expired".
+A rejected or expired token also writes an **Error Log** titled "spl_crm: Meta token rejected or expired".
 
 Responses to Meta:
 - 404: Meta Lead Ads is switched off.

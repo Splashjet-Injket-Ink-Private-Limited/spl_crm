@@ -1,6 +1,6 @@
 """Offline checks that need no site and no database. Run with:
 
-    cd /home/frappe/frappe-bench/apps/spl_enquiry && ../../env/bin/python -m unittest spl_enquiry.tests.test_offline -v
+    cd /home/frappe/frappe-bench/apps/spl_crm && ../../env/bin/python -m unittest spl_crm.tests.test_offline -v
 """
 
 import ast
@@ -8,11 +8,11 @@ import json
 import os
 import unittest
 
-from spl_enquiry.utils.redact import MASK, redact
+from spl_crm.utils.redact import MASK, redact
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS_JSON = os.path.join(
-	APP_DIR, "spl_enquiry", "doctype", "enquiry_integration_settings", "enquiry_integration_settings.json"
+	APP_DIR, "spl_crm", "doctype", "enquiry_integration_settings", "enquiry_integration_settings.json"
 )
 SETTINGS_PY = SETTINGS_JSON[:-5] + ".py"
 
@@ -36,7 +36,7 @@ class TestSettingsDocType(unittest.TestCase):
 
 	def test_is_single_in_own_module(self):
 		self.assertEqual(self.doc["name"], "Enquiry Integration Settings")
-		self.assertEqual(self.doc["module"], "SPL Enquiry")
+		self.assertEqual(self.doc["module"], "SPL CRM")
 		self.assertEqual(self.doc["issingle"], 1)
 
 	def test_field_order_matches_fields(self):
