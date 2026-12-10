@@ -9,3 +9,11 @@ app_license = "mit"
 required_apps = ["frappe", "erpnext", "splinh"]
 
 # Hooks are added step by step, each only after approval.
+
+# IndiaMART pull: every 10 minutes. Does nothing unless "IndiaMART" is ticked in
+# Enquiry Integration Settings; the job itself never calls IndiaMART within 5 minutes of the last call.
+scheduler_events = {
+	"cron": {
+		"*/10 * * * *": ["spl_enquiry.integrations.indiamart.pull"],
+	},
+}
