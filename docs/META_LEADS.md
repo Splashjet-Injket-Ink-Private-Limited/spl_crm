@@ -3,6 +3,12 @@
 How it works:
 - **Real time (push):** within a few minutes of someone submitting a lead form, Meta calls our webhook. We read that lead from the Graph API and save it as an Enquiry.
 - **Push only:** nothing polls Meta. If our server is down, Meta retries each delivery for up to 36 hours.
+- **Past leads (one-time, manual):** Enquiry Integration Settings → **Import past Meta leads**.
+  - Choose a start date and the Page ID (Splashjet = `464833870303758`).
+  - It reads every lead from every lead form on that Page created on or after that date.
+  - Each lead is saved with its **original submission date and time**. Leads already in Enquiry and Meta test leads are skipped, so running it twice is safe.
+  - Meta's API only returns recent leads. The summary shows the oldest lead it could read.
+  - For older leads, download the CSV from Meta's Leads Center.
 
 Nothing runs until **Meta Lead Ads** is ticked in Enquiry Integration Settings.
 
@@ -51,7 +57,7 @@ Existing-party matching (Existing Customer / Lead / Contact / Repeat Enquiry) ru
 
 Go to **Integration Request**, filter Service:
 - `SPL CRM: Meta Webhook`: every notification Meta sent.
-- `SPL CRM: Meta Lead Ads`: every lead read from the Graph API.
+- `SPL CRM: Meta Lead Ads`: every lead read from the Graph API, plus one summary per import (forms, leads, saved, already_saved, test_leads_skipped, failed, oldest_lead, per_form).
 
 A rejected or expired token also writes an **Error Log** titled "spl_crm: Meta token rejected or expired".
 

@@ -7,18 +7,26 @@ Graph API in a background job and saves it through create_enquiry().
 
 Push only: nothing polls Meta. If our server is down, Meta retries a delivery for up to 36 hours.
 
+Past leads: import_past_leads() is a one-time, manual import (System Manager, button in Enquiry
+Integration Settings). It reads every lead from every lead form of a Page created after a chosen
+date and saves each with its original submission time. Leads already saved are skipped, and Meta's
+test leads are left out. Nothing schedules it.
+
 Graph API (checked against developers.facebook.com, 2026-12-10):
     GET /{version}/{lead_id}?fields=...                  one lead
+    GET /{version}/{page_id}/leadgen_forms               the Page's lead forms (import only)
+    GET /{version}/{form_id}/leads?filtering=[time_created > t]   (import only)
 Latest version on that date: v27.0. The token is only ever sent to graph.facebook.com and is
 never written to a log: request errors are logged by type only, Graph errors by code and message.
 """
 
 import datetime
+import json
 import zoneinfo
 
 import frappe
 import requests
-from frappe.utils import get_system_timezone
+from frappe.utils import get_datetime, get_system_timezone
 
 from spl_crm.enquiry_service import create_enquiry
 from spl_crm.utils import integration_log
@@ -43,6 +51,8 @@ LEAD_FIELDS = (
 BASE_LEAD_FIELDS = "id,created_time,field_data,ad_id,form_id"
 
 TOKEN_ERROR_CODE = 190
+TEST_LEAD_MARK = "<test lead: dummy data"
+IMPORT_JOB_ID = "spl_crm_meta_import"
 MAX_TEXT = 2000
 MAX_MESSAGE = 10000
 
@@ -194,6 +204,21 @@ def leadgen_changes(payload):
 	return out
 
 
+def is_test_lead(lead):
+	"""Meta's Lead Ads Testing Tool fills every answer with '<test lead: dummy data for ...>'."""
+	for item in (lead or {}).get("field_data") or []:
+		for v in (item or {}).get("values") or []:
+			if str(v).startswith(TEST_LEAD_MARK):
+				return True
+	return False
+
+
+def since_timestamp(from_date, tz_name):
+	"""Unix seconds for 00:00 of from_date in the system time zone."""
+	start = get_datetime(from_date).replace(hour=0, minute=0, second=0, microsecond=0)
+	return int(start.replace(tzinfo=zoneinfo.ZoneInfo(tz_name)).timestamp())
+
+
 def graph_error(resp_json, http_status):
 	err = (resp_json or {}).get("error") if isinstance(resp_json, dict) else None
 	if not err:
@@ -214,6 +239,19 @@ def _get(url, params, token):
 	if resp.status_code != 200 or (isinstance(body, dict) and body.get("error")):
 		raise graph_error(body, resp.status_code)
 	return body
+
+
+def _paged(url, params, token, limit_pages=500):
+	"""Yield items across Graph pages. The 'next' link carries the token, so only its cursor is used."""
+	params = dict(params or {})
+	for _ in range(limit_pages):
+		body = _get(url, params, token)
+		yield from body.get("data") or []
+		paging = body.get("paging") or {}
+		after = (paging.get("cursors") or {}).get("after")
+		if not (after and paging.get("next")):
+			return
+		params["after"] = after
 
 
 def get_lead(lead_id, token, version):
@@ -290,3 +328,93 @@ def _fail(log_name, e):
 	if e.code == TOKEN_ERROR_CODE:
 		frappe.log_error(title="spl_crm: Meta token rejected or expired", message=str(e))
 	frappe.db.commit()
+
+
+# ---------------------------------------------------------------- one-time import of past leads (manual)
+
+
+@frappe.whitelist(methods=["POST"])
+def import_past_leads(from_date, page_id):
+	"""Queue a one-time import of the Page's leads created on or after from_date. System Manager only."""
+	frappe.only_for("System Manager")
+	if not is_enabled("meta"):
+		frappe.throw("Switch on Meta Lead Ads first.")
+	page_id = str(page_id or "").strip()
+	if not page_id.isdigit():
+		frappe.throw("Enter the numeric Facebook Page ID.")
+	if get_datetime(from_date).date() > datetime.date.today():
+		frappe.throw("The start date cannot be in the future.")
+	frappe.enqueue(
+		"spl_crm.integrations.meta.run_import",
+		queue="long",
+		timeout=4 * 3600,
+		job_id=IMPORT_JOB_ID,
+		deduplicate=True,
+		from_date=str(get_datetime(from_date).date()),
+		page_id=page_id,
+		notify_user=frappe.session.user,
+	)
+	return {"queued": True, "from_date": str(from_date), "page_id": page_id}
+
+
+def run_import(from_date, page_id, notify_user=None):
+	"""Read every lead of every lead form of the Page created on or after from_date; save the new ones."""
+	if not is_enabled("meta"):
+		return {"skipped": "switched off"}
+	token, version = get_secret("meta_page_token"), graph_version()
+	since = since_timestamp(from_date, get_system_timezone())
+	summary = {"from_date": from_date, "page_id": page_id, "forms": 0, "leads": 0, "saved": 0,
+		"already_saved": 0, "test_leads_skipped": 0, "failed": 0, "oldest_lead": None, "per_form": {}}
+	log_name = integration_log.start(LOG_SOURCE, data={"import_from": from_date, "page_id": page_id}, request_id=f"import from {from_date}")
+	frappe.db.commit()
+	filtering = json.dumps([{"field": "time_created", "operator": "GREATER_THAN", "value": since - 1}])
+	try:
+		forms = list(_paged(f"{GRAPH_HOST}/{version}/{page_id}/leadgen_forms", {"fields": "id,name,status", "limit": 100}, token))
+		for form in forms:
+			summary["forms"] += 1
+			count = 0
+			for lead in _form_leads(form["id"], filtering, token, version):
+				summary["leads"] += 1
+				count += 1
+				created = lead.get("created_time")
+				if created and (summary["oldest_lead"] is None or created < summary["oldest_lead"]):
+					summary["oldest_lead"] = created
+				if is_test_lead(lead):
+					summary["test_leads_skipped"] += 1
+					continue
+				if already_saved(lead.get("id")):
+					summary["already_saved"] += 1
+					continue
+				lead.setdefault("form_id", form["id"])
+				result = _save(lead, {"form_name": form.get("name"), "page_id": page_id, "imported": True})
+				summary["saved" if "enquiry" in result else "failed"] += 1
+			summary["per_form"][form.get("name") or form["id"]] = count
+	except GraphError as e:
+		_fail(log_name, GraphError(f"{e} (stopped after {summary})", code=e.code, http_status=e.http_status))
+		_notify(notify_user, f"Meta lead import stopped: {e}. Saved so far: {summary['saved']}.", "red")
+		return {**summary, **e.public()}
+	integration_log.complete(log_name, output=summary)
+	frappe.db.commit()
+	_notify(notify_user, f"Meta lead import finished: {summary['saved']} new Enquiries, {summary['already_saved']} already saved, "
+		f"{summary['failed']} failed, from {summary['forms']} forms. Details: Integration Request {log_name}.", "green")
+	return summary
+
+
+def _form_leads(form_id, filtering, token, version):
+	"""All leads of one form; falls back to the basic fields if Graph refuses an optional one."""
+	url = f"{GRAPH_HOST}/{version}/{form_id}/leads"
+	try:
+		yield from _paged(url, {"fields": LEAD_FIELDS, "filtering": filtering, "limit": 100}, token)
+	except GraphError as e:
+		if not (e.code == 100 and "field" in str(e).lower()):
+			raise
+		yield from _paged(url, {"fields": BASE_LEAD_FIELDS, "filtering": filtering, "limit": 100}, token)
+
+
+def _notify(user, message, indicator):
+	if not user:
+		return
+	try:
+		frappe.publish_realtime("msgprint", {"message": message, "indicator": indicator, "title": "Meta lead import"}, user=user)
+	except Exception:
+		pass

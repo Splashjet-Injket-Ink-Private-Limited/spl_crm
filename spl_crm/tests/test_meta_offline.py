@@ -278,5 +278,104 @@ class TestWebhook(unittest.TestCase):
 		eq.assert_not_called()
 
 
+class TestImport(unittest.TestCase):
+	def test_test_lead_detection(self):
+		self.assertTrue(m.is_test_lead({"field_data": [{"name": "full_name", "values": ["<test lead: dummy data for full_name>"]}]}))
+		self.assertFalse(m.is_test_lead(LEAD))
+		self.assertFalse(m.is_test_lead({}))
+
+	def test_since_timestamp_is_local_midnight(self):
+		self.assertEqual(m.since_timestamp("2026-09-01", "Asia/Kolkata"), int(datetime.datetime(2026, 8, 31, 18, 30, tzinfo=datetime.UTC).timestamp()))
+
+	def run_import(self, pages, already=(), save_fails=()):
+		def fake_get(url, params, token):
+			key = "forms" if url.endswith("/leadgen_forms") else url.split("/v27.0/")[1]
+			return pages[key].pop(0)
+
+		saved = []
+
+		def fake_save(lead, n, log_name=None):
+			if lead["id"] in save_fails:
+				return {"error": "x"}
+			saved.append((lead, n))
+			return {"enquiry": "E-" + lead["id"]}
+
+		with mock.patch.object(frappe, "db", mock.MagicMock()), \
+			mock.patch.object(m, "is_enabled", return_value=True), \
+			mock.patch.object(m, "get_secret", return_value="T"), \
+			mock.patch.object(m, "graph_version", return_value="v27.0"), \
+			mock.patch.object(m, "get_system_timezone", return_value="Asia/Kolkata"), \
+			mock.patch.object(m, "_get", side_effect=fake_get), \
+			mock.patch.object(m, "already_saved", side_effect=lambda i: "ENQ-0" if i in already else None), \
+			mock.patch.object(m, "_save", side_effect=fake_save), \
+			mock.patch.object(m.integration_log, "start", return_value="IR-I"), \
+			mock.patch.object(m.integration_log, "complete") as complete, \
+			mock.patch.object(m.integration_log, "fail") as fail, \
+			mock.patch.object(frappe, "publish_realtime"), \
+			mock.patch.object(frappe, "log_error"):
+			out = m.run_import("2026-09-01", "464833870303758", notify_user="a@b.c")
+		return out, saved, complete, fail
+
+	def test_imports_all_forms_with_paging_and_skips(self):
+		test_lead = {"id": "T1", "created_time": "2026-12-11T05:32:41+0000", "field_data": [{"name": "email", "values": ["<test lead: dummy data for email>"]}]}
+		pages = {
+			"forms": [{"data": [{"id": "F1", "name": "Canon PRO"}, {"id": "F2", "name": "Dealer"}]}],
+			"F1/leads": [
+				{"data": [{"id": "L1", "created_time": "2026-10-02T10:00:00+0000"}, {"id": "L2", "created_time": "2026-09-05T10:00:00+0000"}],
+				 "paging": {"cursors": {"after": "C1"}, "next": "https://graph/...access_token=T"}},
+				{"data": [test_lead]},
+			],
+			"F2/leads": [{"data": [{"id": "L3", "created_time": "2026-11-01T10:00:00+0000"}, {"id": "L4", "created_time": "2026-11-02T10:00:00+0000"}]}],
+		}
+		out, saved, complete, fail = self.run_import(pages, already={"L2"}, save_fails={"L4"})
+		self.assertEqual((out["forms"], out["leads"], out["saved"], out["already_saved"], out["test_leads_skipped"], out["failed"]), (2, 5, 2, 1, 1, 1))
+		self.assertEqual(out["oldest_lead"], "2026-09-05T10:00:00+0000")
+		self.assertEqual(out["per_form"], {"Canon PRO": 3, "Dealer": 2})
+		self.assertEqual([lead["id"] for lead, _n in saved], ["L1", "L3"])
+		self.assertEqual(saved[0][0]["form_id"], "F1")
+		self.assertTrue(saved[0][1]["imported"])
+		complete.assert_called_once()
+		fail.assert_not_called()
+
+	def test_field_error_falls_back_to_basic_fields(self):
+		calls = []
+
+		def fake_get(url, params, token):
+			if url.endswith("/leadgen_forms"):
+				return {"data": [{"id": "F1", "name": "x"}]}
+			calls.append(params["fields"])
+			if params["fields"] == m.LEAD_FIELDS:
+				raise m.GraphError("(#100) Tried accessing nonexisting field (campaign_name)", code=100)
+			return {"data": [{"id": "L1"}]}
+
+		with mock.patch.object(m, "_get", side_effect=fake_get):
+			leads = list(m._form_leads("F1", "[]", "T", "v27.0"))
+		self.assertEqual(leads, [{"id": "L1"}])
+		self.assertEqual(calls, [m.LEAD_FIELDS, m.BASE_LEAD_FIELDS])
+
+	def test_graph_error_stops_and_reports(self):
+		def boom(url, params, token):
+			raise m.GraphError("expired", code=190)
+
+		with mock.patch.object(frappe, "db", mock.MagicMock()), \
+			mock.patch.object(m, "is_enabled", return_value=True), \
+			mock.patch.object(m, "get_secret", return_value="T"), \
+			mock.patch.object(m, "graph_version", return_value="v27.0"), \
+			mock.patch.object(m, "get_system_timezone", return_value="Asia/Kolkata"), \
+			mock.patch.object(m, "_get", side_effect=boom), \
+			mock.patch.object(m.integration_log, "start", return_value="IR-I"), \
+			mock.patch.object(m.integration_log, "fail") as fail, \
+			mock.patch.object(frappe, "publish_realtime"), \
+			mock.patch.object(frappe, "log_error") as le:
+			out = m.run_import("2026-09-01", "1")
+		self.assertEqual(out["code"], 190)
+		fail.assert_called_once()
+		le.assert_called_once()
+
+	def test_switched_off(self):
+		with mock.patch.object(m, "is_enabled", return_value=False):
+			self.assertIn("skipped", m.run_import("2026-09-01", "1"))
+
+
 if __name__ == "__main__":
 	unittest.main()
