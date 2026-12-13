@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "creation": "2026-12-12 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "objective_id",
+  "objective",
+  "sec_lists",
+  "matchings"
+ ],
+ "fields": [
+  {
+   "fieldname": "objective_id",
+   "fieldtype": "Data",
+   "label": "ID",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "unique": 1,
+   "no_copy": 1,
+   "description": "Series number, given when you save."
+  },
+  {
+   "fieldname": "objective",
+   "fieldtype": "Small Text",
+   "label": "Objective",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "What do you want to achieve? Write the goal here, then link Campaign Maker lists to it."
+  },
+  {
+   "fieldname": "sec_lists",
+   "fieldtype": "Section Break",
+   "label": "Campaign Maker Lists"
+  },
+  {
+   "fieldname": "matchings",
+   "fieldtype": "Table",
+   "label": "Campaign Maker Lists",
+   "options": "Objective Campaign Maker",
+   "read_only": 1,
+   "description": "Filled automatically when a Campaign Maker is linked to this Objective."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-12 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "name": "Objective",
+ "owner": "Administrator",
+ "autoname": "OBJ-.#####",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "objective",
+ "track_changes": 0,
+ "search_fields": "objective",
+ "show_title_field_in_link": 0,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 1,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 1,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 1,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

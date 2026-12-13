@@ -1,0 +1,140 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "picked",
+  "party_type",
+  "party",
+  "party_name",
+  "mobile_no",
+  "whatsapp_no",
+  "email",
+  "match_percent",
+  "words_found",
+  "words_missing",
+  "matched_count",
+  "total_count",
+  "matched_in",
+  "snippet"
+ ],
+ "fields": [
+  {
+   "fieldname": "picked",
+   "fieldtype": "Check",
+   "label": "Picked",
+   "default": "1",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Untick to leave this party out. Only picked parties are locked when the Campaign Maker is opened."
+  },
+  {
+   "fieldname": "party_type",
+   "fieldtype": "Data",
+   "label": "Party Type",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "party",
+   "fieldtype": "Dynamic Link",
+   "label": "Party",
+   "options": "party_type",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "party_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "mobile_no",
+   "fieldtype": "Data",
+   "label": "Mobile",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "whatsapp_no",
+   "fieldtype": "Data",
+   "label": "WhatsApp",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "match_percent",
+   "fieldtype": "Percent",
+   "label": "Match %",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "words_found",
+   "fieldtype": "Small Text",
+   "label": "Words Found",
+   "read_only": 1,
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "words_missing",
+   "fieldtype": "Small Text",
+   "label": "Words Missing",
+   "read_only": 1
+  },
+  {
+   "fieldname": "matched_count",
+   "fieldtype": "Int",
+   "label": "Matched",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_count",
+   "fieldtype": "Int",
+   "label": "Total",
+   "read_only": 1
+  },
+  {
+   "fieldname": "matched_in",
+   "fieldtype": "Small Text",
+   "label": "Matched In",
+   "read_only": 1
+  },
+  {
+   "fieldname": "snippet",
+   "fieldtype": "Small Text",
+   "label": "Where (hit in [[ ]])",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "name": "Campaign Maker Result",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

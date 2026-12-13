@@ -1,0 +1,389 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "objective_id",
+  "objective",
+  "campaign_type",
+  "status",
+  "sec_modules",
+  "check_lead",
+  "check_customer",
+  "check_quotation",
+  "check_opportunity",
+  "check_enquiry",
+  "col_extra",
+  "also_address",
+  "also_contact",
+  "also_notes",
+  "also_calls",
+  "skip_picked",
+  "sec_keywords",
+  "and_keywords",
+  "col_kw",
+  "or_keywords",
+  "sec_options",
+  "max_results",
+  "sec_status",
+  "opened_on",
+  "opened_by",
+  "col_status",
+  "closed_on",
+  "closed_by",
+  "sec_summary",
+  "last_run_on",
+  "total_matches",
+  "col_sum",
+  "seconds",
+  "module_summary",
+  "skipped_count",
+  "no_contact_count",
+  "not_count",
+  "sec_results",
+  "results",
+  "sec_history",
+  "history"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "objective_id",
+   "fieldtype": "Link",
+   "label": "Objective ID",
+   "options": "Objective",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Pick the Objective by its ID (OBJ-00001). Create it first in Objective; one Objective can have many Campaign Makers."
+  },
+  {
+   "fieldname": "objective",
+   "fieldtype": "Small Text",
+   "label": "Objective",
+   "fetch_from": "objective_id.objective",
+   "read_only": 1,
+   "description": "Filled from the Objective you picked."
+  },
+  {
+   "fieldname": "campaign_type",
+   "fieldtype": "Select",
+   "label": "Campaign Type",
+   "options": "WhatsApp\nEmail",
+   "default": "WhatsApp",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "WhatsApp: the picked parties list their WhatsApp and mobile numbers (no email). Email: they list their email only. Everyone matched stays picked, even without a number or email."
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nLocked\nClosed",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1,
+   "description": "Draft: run and review. Locked: the picked parties are locked for this campaign. Closed: they are released."
+  },
+  {
+   "fieldname": "sec_modules",
+   "fieldtype": "Section Break",
+   "label": "Search In",
+   "description": "Column 1 (Enquiry, Lead, Customer) decides who can be picked. Quotation, Opportunity and the Also boxes are extra places searched for those people."
+  },
+  {
+   "fieldname": "check_lead",
+   "fieldtype": "Check",
+   "label": "Lead",
+   "default": "1",
+   "description": "Leads that never became customers. Their quotations, opportunities and enquiries count when those are ticked."
+  },
+  {
+   "fieldname": "check_customer",
+   "fieldtype": "Check",
+   "label": "Customer",
+   "default": "1",
+   "description": "Customers, including leads that became customers. Untick it and converted leads are not picked."
+  },
+  {
+   "fieldname": "check_quotation",
+   "fieldtype": "Check",
+   "label": "Quotation",
+   "default": "1",
+   "description": "Also search the quotations (and their items) of the people picked."
+  },
+  {
+   "fieldname": "check_opportunity",
+   "fieldtype": "Check",
+   "label": "Opportunity",
+   "default": "1",
+   "description": "Also search the opportunities (and their items) of the people picked."
+  },
+  {
+   "fieldname": "check_enquiry",
+   "fieldtype": "Check",
+   "label": "Enquiry",
+   "default": "1",
+   "description": "Enquiries that have no lead and no customer. With only this ticked, nobody else is picked."
+  },
+  {
+   "fieldname": "col_extra",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "also_address",
+   "fieldtype": "Check",
+   "label": "Also Address",
+   "default": "1",
+   "description": "Addresses linked to the Customer / Lead (city, state, pincode)."
+  },
+  {
+   "fieldname": "also_contact",
+   "fieldtype": "Check",
+   "label": "Also Contact",
+   "default": "1",
+   "description": "Contacts linked to the Customer / Lead (names, phones, e-mails)."
+  },
+  {
+   "fieldname": "also_notes",
+   "fieldtype": "Check",
+   "label": "Also Notes and Comments",
+   "default": "1",
+   "description": "Comments and CRM Notes."
+  },
+  {
+   "fieldname": "also_calls",
+   "fieldtype": "Check",
+   "label": "Also Call Logs",
+   "default": "1",
+   "description": "Call summaries, AI summaries and transcripts of calls with the Customer / Lead."
+  },
+  {
+   "fieldname": "skip_picked",
+   "fieldtype": "Check",
+   "label": "Skip parties already picked in this campaign",
+   "default": "1",
+   "description": "Ticked: parties picked by another Locked Campaign Maker of the same campaign are not shown. Untick to allow them again."
+  },
+  {
+   "fieldname": "sec_keywords",
+   "fieldtype": "Section Break",
+   "label": "Keywords",
+   "description": "Whole words only, any capitals: canon finds Canon and CANON, never Cannon or Can. A keyword with spaces (navi mumbai) is a phrase."
+  },
+  {
+   "fieldname": "and_keywords",
+   "fieldtype": "Small Text",
+   "label": "AND keywords (all must be present)",
+   "description": "Comma separated, all required. Put NOT in front to leave parties out: canon, jaipur, not india. Quote a phrase that starts with not."
+  },
+  {
+   "fieldname": "col_kw",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "or_keywords",
+   "fieldtype": "Small Text",
+   "label": "OR keywords (optional)",
+   "description": "Comma separated, optional (raise the match %). NOT works here too: not india removes every party that has india."
+  },
+  {
+   "fieldname": "sec_options",
+   "fieldtype": "Section Break",
+   "label": "Run Options",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "max_results",
+   "fieldtype": "Int",
+   "label": "Maximum Rows to Keep",
+   "default": "1000",
+   "description": "The list keeps the best rows up to this number (1 to 5000); the total count is always shown."
+  },
+  {
+   "fieldname": "sec_status",
+   "fieldtype": "Section Break",
+   "label": "Status Log",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "opened_on",
+   "fieldtype": "Datetime",
+   "label": "Locked On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "opened_by",
+   "fieldtype": "Link",
+   "label": "Locked By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "col_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "closed_on",
+   "fieldtype": "Datetime",
+   "label": "Closed On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "closed_by",
+   "fieldtype": "Link",
+   "label": "Closed By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sec_summary",
+   "fieldtype": "Section Break",
+   "label": "Last Run"
+  },
+  {
+   "fieldname": "last_run_on",
+   "fieldtype": "Datetime",
+   "label": "Last Run On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_matches",
+   "fieldtype": "Int",
+   "label": "Parties Matched",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_sum",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "seconds",
+   "fieldtype": "Float",
+   "label": "Seconds",
+   "read_only": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "module_summary",
+   "fieldtype": "Small Text",
+   "label": "Matched Parties per Module",
+   "read_only": 1,
+   "description": "How many matched parties have a keyword in each module; use it to see where a word comes from."
+  },
+  {
+   "fieldname": "skipped_count",
+   "fieldtype": "Int",
+   "label": "Skipped (Already Picked in This Campaign)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "no_contact_count",
+   "fieldtype": "Int",
+   "label": "Listed Without the Needed Contact",
+   "read_only": 1,
+   "description": "Matched parties that have no email (Email campaign) or no WhatsApp / mobile number (WhatsApp campaign)."
+  },
+  {
+   "fieldname": "not_count",
+   "fieldtype": "Int",
+   "label": "Removed by NOT",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_results",
+   "fieldtype": "Section Break",
+   "label": "Results"
+  },
+  {
+   "fieldname": "results",
+   "fieldtype": "Table",
+   "label": "Results",
+   "options": "Campaign Maker Result",
+   "read_only": 0
+  },
+  {
+   "fieldname": "sec_history",
+   "fieldtype": "Section Break",
+   "label": "Run History",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "history",
+   "fieldtype": "Table",
+   "label": "History",
+   "options": "Campaign Maker History",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "name": "Campaign Maker",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "CM.######",
+ "title_field": "title",
+ "track_changes": 0,
+ "allow_rename": 0,
+ "description": "Find Customers, Leads and Enquiries by keywords (AND = all, OR = optional, NOT = leave out) across Lead, Customer, Quotation, Opportunity, Enquiry and related records. Whole words only.",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 1,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 1,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 1,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  }
+ ],
+ "search_fields": "title,objective_id,status",
+ "show_title_field_in_link": 0
+}

@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "run_on",
+  "run_by",
+  "and_keywords",
+  "or_keywords",
+  "modules",
+  "total_matches",
+  "seconds",
+  "skipped"
+ ],
+ "fields": [
+  {
+   "fieldname": "run_on",
+   "fieldtype": "Datetime",
+   "label": "Run On",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "run_by",
+   "fieldtype": "Link",
+   "label": "Run By",
+   "options": "User",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "and_keywords",
+   "fieldtype": "Small Text",
+   "label": "AND Keywords",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "or_keywords",
+   "fieldtype": "Small Text",
+   "label": "OR Keywords",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "modules",
+   "fieldtype": "Small Text",
+   "label": "Modules",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_matches",
+   "fieldtype": "Int",
+   "label": "Matches",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "seconds",
+   "fieldtype": "Float",
+   "label": "Seconds",
+   "read_only": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "skipped",
+   "fieldtype": "Int",
+   "label": "Skipped",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "name": "Campaign Maker History",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

@@ -1,0 +1,266 @@
+"""Run a Campaign Maker search directly on the live data. No index, nothing to build.
+
+Semantics (decided with Ayush):
+  AND keywords are mandatory: a party must have every one.
+  OR keywords are optional: they raise the match % and the rank; if there is no AND keyword a party needs at least one.
+  A keyword with several words is a phrase (adjacent, in order). Whole words only, any capitals: canon is not cannon.
+  The module checkboxes limit which records and fields are looked at.
+  Matching is per party: "canon" in a Quotation item and "jaipur" in the party's Address both count when both are ticked.
+  A Lead that became a Customer counts as that Customer, once.
+
+How: one scan of each ticked table with a whole-word REGEXP for all keywords at once (only ids and match flags come back,
+no text). The flags are grouped per party and the AND / OR rule is applied. The rows that are shown are then re-checked
+word by word on their real text (tokenizer.field_hits), which also produces the highlighted evidence, so a row is never
+shown without proof. combine() is pure and tested offline.
+"""
+
+import time
+from collections import namedtuple
+
+from spl_crm.campaign_matching import tokenizer as tk
+from spl_crm.campaign_matching.tokenizer import KeywordError
+
+SCAN_CHUNK = 300
+MAX_EVIDENCE = 3  # per keyword per party
+NOTES_BIT = 128  # sources.NOTES (kept here so this module imports without Frappe)
+
+Evidence = namedtuple("Evidence", "module record field snippet")
+
+
+def combine(states, n_and, n_total):
+	"""Apply the AND / OR rule. states: {party: (set of keyword indexes found, module mask)}.
+
+	Keywords 0..n_and-1 are the AND keywords, the rest are OR keywords. Returns [(party, hits, mask)] best first.
+	"""
+	need = set(range(n_and))
+	out = []
+	for party, (hits, mask) in states.items():
+		if need and not need <= hits:
+			continue
+		if not need and not hits:
+			continue
+		out.append((party, hits, mask))
+	out.sort(key=lambda x: (-len(x[1]), x[0]))
+	return out
+
+
+def search(and_text, or_text, mask, max_results=1000, check_permissions=True, exclude=None, now=time.time):
+	"""Run one search. Returns a dict with rows, total, skipped, facets, seconds, keywords.
+
+	exclude: {(party_type, party)} that must not appear (already picked in a Locked Campaign Maker of the same campaign).
+	"""
+	import frappe
+
+	from spl_crm.campaign_matching import rules
+	from spl_crm.campaign_matching.sources import MODULE_LABELS, SOURCES, final_party, lead_customers
+
+	t0 = now()
+	and_kws, or_kws, not_kws = tk.parse_query(and_text, or_text)
+	all_kws = list(and_kws) + list(or_kws)
+	n_and = len(and_kws)
+	patterns = [tk.word_pattern(k.words) for k in all_kws]
+
+	read_mask = rules.scan_mask(mask)  # records to read; `mask` itself decides who may be picked
+	raw = []  # (refs, hits, module mask) per matching row
+	for src in SOURCES:
+		for refs, main, notes in src.matching(patterns, read_mask):
+			if main:
+				raw.append((refs, main, src.bit))
+			if notes:
+				raw.append((refs, notes, NOTES_BIT))
+
+	lead_refs = {n for refs, _h, _b in raw for t, n in refs if t == "Lead"}
+	lead_map = lead_customers(lead_refs) if lead_refs else {}
+	states = {}
+	for refs, hits, bit in raw:
+		for ref in refs:
+			p = final_party(ref, lead_map)
+			h, m = states.get(p, (set(), 0))
+			h |= hits
+			states[p] = (h, m | bit)
+	ranked = combine(states, n_and, len(all_kws))
+	ranked, left_out = rules.gate_party_types(ranked, mask)
+	ranked, not_removed = rules.drop_excluded(ranked, banned_parties(not_kws, read_mask, {p for p, _h, _m in ranked}))
+	ranked, skipped = rules.drop_locked(ranked, exclude)
+
+	facets = {}
+	for _p, _h, m in ranked:
+		for bit, label in MODULE_LABELS.items():
+			if m & bit:
+				facets[label] = facets.get(label, 0) + 1
+
+	rows = []
+	kwmap = {i: k.words for i, k in enumerate(all_kws)}
+	is_admin = frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+	order = {p: n for n, (p, _h, _m) in enumerate(ranked)}
+	for i in range(0, len(ranked), 500):
+		if len(rows) >= max_results:
+			break
+		part = [p for p, _h, _m in ranked[i : i + 500]]
+		allowed = part if (is_admin or not check_permissions) else _permitted(part)
+		ev = scan(allowed, kwmap, read_mask, want=True)
+		labels = _labels(allowed)
+		for p in allowed:
+			if len(rows) >= max_results:
+				break
+			found = ev.get(p, {})
+			if n_and and any(j not in found for j in range(n_and)):
+				continue  # the exact word check disagrees with the scan: never show an unproven row
+			if not n_and and not found:
+				continue
+			rows.append(_row(p, labels.get(p), found, all_kws, n_and))
+	rows.sort(key=lambda r: (-r["matched_count"], order.get((r["party_type"], r["party"]), 0)))
+	return {
+		"rows": rows,
+		"total": len(ranked),
+		"skipped": skipped,
+		"left_out": left_out,
+		"not_removed": not_removed,
+		"facets": facets,
+		"seconds": round(now() - t0, 3),
+		"capped": len(ranked) > len(rows),
+		"keywords": [k.text for k in all_kws],
+	}
+
+
+def banned_parties(not_kws, read_mask, candidates):
+	"""Candidates that have a NOT keyword anywhere: in the ticked modules, and always in Address and Contact.
+
+	One whole-word scan like the main search; a hit on any NOT keyword bans the party (a converted Lead counts as its Customer).
+	"""
+	if not not_kws or not candidates:
+		return set()
+	from spl_crm.campaign_matching.sources import ADDRESS, CONTACT, SOURCES, final_party, lead_customers
+
+	patterns = [tk.word_pattern(k.words) for k in not_kws]
+	mask = read_mask | ADDRESS | CONTACT
+	raw = []
+	for src in SOURCES:
+		for refs, main, notes in src.matching(patterns, mask):
+			if main or notes:
+				raw.append(refs)
+	lead_refs = {n for refs in raw for t, n in refs if t == "Lead"}
+	lead_map = lead_customers(lead_refs) if lead_refs else {}
+	banned = set()
+	for refs in raw:
+		for ref in refs:
+			p = final_party(ref, lead_map)
+			if p in candidates:
+				banned.add(p)
+	return banned
+
+
+def _row(party, label, found, kws, n_and):
+	total = len(kws)
+	have = [k.text for i, k in enumerate(kws) if i in found]
+	miss = [k.text for i, k in enumerate(kws) if i not in found]
+	places, snippets = [], []
+	for i in sorted(found):
+		for ev in found[i][:MAX_EVIDENCE]:
+			places.append(f"{ev.module} {ev.record}: {ev.field}")
+			snippets.append(f"{kws[i].text}: {ev.snippet}")
+	return {
+		"party_type": party[0],
+		"party": party[1],
+		"party_name": label or party[1],
+		"matched_in": "; ".join(dict.fromkeys(places))[:1000],
+		"snippet": " | ".join(snippets)[:1000],
+		"words_found": ", ".join(have),
+		"words_missing": ", ".join(miss),
+		"matched_count": len(have),
+		"total_count": total,
+		"match_percent": round(100.0 * len(have) / total, 1) if total else 0,
+	}
+
+
+def _permitted(parties):
+	"""The parties the current user may open (user permissions, territory rules included)."""
+	import frappe
+
+	by_type = {}
+	for t, n in parties:
+		by_type.setdefault(t, []).append(n)
+	ok = set()
+	for t, names in by_type.items():
+		if not frappe.db.exists("DocType", t) or not frappe.has_permission(t, "read"):
+			continue
+		got = frappe.get_list(t, filters={"name": ["in", names]}, pluck="name", limit_page_length=len(names))
+		ok |= {(t, n) for n in got}
+	return [p for p in parties if p in ok]
+
+
+def _labels(parties):
+	import frappe
+
+	cols = {
+		"Lead": "coalesce(nullif(lead_name,''), nullif(company_name,''), name)",
+		"Customer": "customer_name",
+		"Enquiry": "coalesce(nullif(full_name,''), nullif(business_name,''), name)",
+	}
+	out = {}
+	by_type = {}
+	for t, n in parties:
+		by_type.setdefault(t, []).append(n)
+	for t, names in by_type.items():
+		if t in cols:
+			for n, label in frappe.db.sql(
+				f"select name, {cols[t]} from `tab{t}` where name in ({','.join(['%s'] * len(names))})", names
+			):
+				out[(t, n)] = label
+	return out
+
+
+def scan(parties, kwmap, mask, want=True):
+	"""Read the real text of these parties and find each keyword in it.
+
+	kwmap: {keyword index: words}. Returns {party: {keyword index: [Evidence]}}. Used for two jobs: proving phrases
+	(want=False, one hit is enough) and showing where every keyword matched (want=True, a few snippets each).
+	"""
+	from spl_crm.campaign_matching.sources import SOURCES, expand, final_party, lead_customers
+
+	parties = list(parties)
+	result = {}
+	for i in range(0, len(parties), SCAN_CHUNK):
+		part = set(parties[i : i + SCAN_CHUNK])
+		refs = expand(part)
+		lead_map = lead_customers(refs.get("Lead") or ())
+		for src in SOURCES:
+			if not (src.bit & mask) and not (src.has_notes and NOTES_BIT & mask):
+				continue
+			after = None
+			while True:
+				recs, after = src.fetch(after=after, refs=refs)
+				for rec in recs:
+					targets = {final_party(r, lead_map) for r in rec.refs} & part
+					if not targets:
+						continue
+					for f in rec.fields:
+						fbit = f.bit or src.bit
+						if not (fbit & mask):
+							continue
+						limit = MAX_EVIDENCE if want else 1
+						need = {
+							k: w
+							for k, w in kwmap.items()
+							if any(len(result.get(p, {}).get(k, [])) < limit for p in targets)
+						}
+						if not need:
+							continue
+						hit = tk.field_hits(f.text, need, f.phone)
+						if hit:
+							module = _module_label(fbit)
+							for p in targets:
+								slot = result.setdefault(p, {})
+								for k, snip in hit.items():
+									lst = slot.setdefault(k, [])
+									if len(lst) < (MAX_EVIDENCE if want else 1):
+										lst.append(Evidence(module, rec.record, f.label, snip))
+				if after is None:
+					break
+	return result
+
+
+def _module_label(bit):
+	from spl_crm.campaign_matching.sources import MODULE_LABELS
+
+	return MODULE_LABELS.get(bit, str(bit))
