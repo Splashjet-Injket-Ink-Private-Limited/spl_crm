@@ -43,6 +43,7 @@
   "no_contact_count",
   "not_count",
   "sec_results",
+  "results_view",
   "results",
   "sec_history",
   "history"
@@ -311,8 +312,14 @@
    "label": "Results"
   },
   {
+   "fieldname": "results_view",
+   "fieldtype": "HTML",
+   "label": "Results"
+  },
+  {
    "fieldname": "results",
    "fieldtype": "Table",
+   "hidden": 1,
    "label": "Results",
    "options": "Campaign Maker Result",
    "read_only": 0

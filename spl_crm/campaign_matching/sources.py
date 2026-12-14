@@ -170,7 +170,7 @@ class Source:
 		)
 		return self._records(rows), (rows[-1]["name"] if len(rows) == limit else None)
 
-	def matching(self, patterns, mask, seconds=120):
+	def matching(self, patterns, mask, seconds=180):
 		"""One scan of this table for several keywords at once. No text is transferred.
 
 		patterns: one REGEXP per keyword. Returns [(refs, main_hits, note_hits)] for every row that matches at least one
@@ -567,7 +567,7 @@ class NoteSource(Source):
 
 	key, doctype, bit = "note", "CRM Note", NOTES
 
-	def matching(self, patterns, mask, seconds=120):
+	def matching(self, patterns, mask, seconds=180):
 		if not (NOTES & mask):
 			return []
 		flags = ", ".join(f"(note regexp %s) + 0 as f{i}" for i in range(len(patterns)))

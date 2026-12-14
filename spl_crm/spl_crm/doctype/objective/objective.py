@@ -22,7 +22,9 @@ def sync_matching(cm, old_objective=None):
 	if not cm.objective_id or not frappe.db.exists("Objective", cm.objective_id):
 		return
 	obj = frappe.get_doc("Objective", cm.objective_id)
-	picked = sum(int(r.picked or 0) for r in cm.results)
+	from spl_crm.spl_crm.doctype.campaign_maker.campaign_maker import result_counts
+
+	picked = result_counts(cm.name)["picked"]  # the form does not carry the result rows
 	values = {
 		"campaign_type": cm.campaign_type,
 		"status": cm.status,

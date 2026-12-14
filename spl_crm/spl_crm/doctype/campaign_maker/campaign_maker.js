@@ -13,27 +13,12 @@ frappe.ui.form.on("Campaign Maker", {
 		const status = frm.doc.status || "Draft";
 		frm.page.set_indicator(__(status), CM_COLORS[status] || "blue");
 		const manager = frappe.user_roles.includes("System Manager") || frappe.session.user === "Administrator";
-		const results = frm.doc.results || [];
-		const grid = frm.fields_dict.results && frm.fields_dict.results.grid;
-		if (grid) {
-			// show only the columns this campaign type uses
-			const email = frm.doc.campaign_type === "Email";
-			if (frm._cm_columns !== email) {  // only when the type changed: resetting a big grid is slow
-				frm._cm_columns = email;
-				for (const [fn, show] of [["email", email], ["mobile_no", !email], ["whatsapp_no", !email]]) {
-					grid.update_docfield_property(fn, "hidden", show ? 0 : 1);
-				}
-				grid.reset_grid();
-			}
-			// the list comes from Run: rows are not added or deleted by hand, only un-picked
-			grid.cannot_add_rows = true;
-			grid.cannot_delete_rows = true;
-			grid.wrapper.find(".grid-add-row, .grid-remove-rows, .grid-remove-all-rows").hide();
-		}
+		const counts = (frm.doc.__onload && frm.doc.__onload.result_counts) || { total: 0, picked: 0 };
+		render_results(frm, status === "Draft");
 
 		if (status === "Draft") {
 			frm.add_custom_button(__("Run"), () => run(frm)).addClass("btn-primary");
-			if (results.length) {
+			if (counts.total) {
 				frm.add_custom_button(__("Lock Campaign"), () => open_campaign(frm), __("Status"));
 			}
 		} else {
@@ -47,12 +32,14 @@ frappe.ui.form.on("Campaign Maker", {
 		}
 
 		if (frm.doc.last_run_on) {
-			const picked = results.filter((r) => r.picked).length;
+			const st = frm._cm || {};
+			const listed = st.total != null ? st.total : counts.total;
+			const picked = st.picked != null ? st.picked : counts.picked;
 			frm.dashboard.add_comment(
 				__("Last run {0}: {1} parties matched, {2} listed ({3} picked), {4} skipped as already picked in this Objective, {5} without {6}. {7}", [
 					frappe.datetime.str_to_user(frm.doc.last_run_on),
 					frm.doc.total_matches,
-					results.length,
+					listed,
 					picked,
 					frm.doc.skipped_count || 0,
 					frm.doc.no_contact_count || 0,
@@ -72,6 +59,7 @@ function run(frm) {
 		frm.call({ method: "run", doc: frm.doc, freeze: false })
 			.then((r) => {
 				frappe.hide_progress();
+				frm._cm = null;
 				const m = r.message || {};
 				frappe.show_alert({
 					message: __("{0} parties matched in {1} s ({2} listed, {3} skipped as already picked, {4} left out because their type is not ticked, {5} removed by NOT).", [m.total, m.seconds, m.shown, m.skipped, m.left_out || 0, m.not_removed || 0]),
@@ -87,7 +75,7 @@ function run(frm) {
 
 function open_campaign(frm) {
 	const go = () => {
-		const picked = (frm.doc.results || []).filter((r) => r.picked).length;
+		const picked = frm._cm && frm._cm.picked != null ? frm._cm.picked : ((frm.doc.__onload || {}).result_counts || {}).picked || 0;
 		change_status(
 			frm,
 			"Locked",
@@ -105,8 +93,147 @@ function change_status(frm, status, message) {
 			if (m.dropped) {
 				frappe.msgprint(__("{0} parties were already picked by another Locked Campaign Maker of this campaign and were left out. {1} remain picked.", [m.dropped, m.picked]));
 			}
+			frm._cm = null;
 			frm.reload_doc();
 		});
 	});
 }
 
+
+
+// ---- the result list: read and ticked one page at a time (the rows are not part of the form) --------------------
+
+const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+
+function render_results(frm, editable) {
+	const wrap = frm.fields_dict.results_view && frm.fields_dict.results_view.$wrapper;
+	if (!wrap) return;
+	if (!frm._cm || frm._cm.name !== frm.doc.name) {
+		frm._cm = { name: frm.doc.name, page: 1, size: 50, search: "", filter: "All", total: null, picked: null, token: 0 };
+	}
+	const st = frm._cm;
+	st.editable = editable;
+	const email = frm.doc.campaign_type === "Email";
+	st.email = email;
+	wrap.empty();
+	if (!frm.doc.last_run_on) {
+		wrap.html(`<p class="text-muted">${__("Nothing yet. Fill in the keywords and press Run.")}</p>`);
+		return;
+	}
+	wrap.html(`
+		<div class="cm-results">
+			<div class="cm-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+				<input type="search" class="form-control input-sm cm-search" style="max-width:260px" placeholder="${esc(__("Search these results"))}">
+				<select class="form-control input-sm cm-filter" style="max-width:130px">
+					<option value="All">${__("All")}</option>
+					<option value="Picked">${__("Picked")}</option>
+					<option value="Not picked">${__("Not picked")}</option>
+				</select>
+				<span class="cm-summary text-muted"></span>
+				<span class="cm-bulk" style="margin-left:auto"></span>
+			</div>
+			<div class="cm-table-wrap" style="overflow-x:auto"></div>
+			<div class="cm-pager" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+				<button class="btn btn-xs btn-default cm-prev">${__("Previous")}</button>
+				<span class="cm-page text-muted"></span>
+				<button class="btn btn-xs btn-default cm-next">${__("Next")}</button>
+				<select class="form-control input-sm cm-size" style="max-width:90px;margin-left:auto">
+					${[10, 25, 50, 100, 200].map((n) => `<option value="${n}">${n} / ${__("page")}</option>`).join("")}
+				</select>
+			</div>
+		</div>`);
+	const $ = (sel) => wrap.find(sel);
+	$(".cm-search").val(st.search).on("input", frappe.utils.debounce((e) => {
+		st.search = e.target.value;
+		st.page = 1;
+		load_results(frm);
+	}, 350));
+	$(".cm-filter").val(st.filter).on("change", (e) => { st.filter = e.target.value; st.page = 1; load_results(frm); });
+	$(".cm-size").val(String(st.size)).on("change", (e) => { st.size = parseInt(e.target.value, 10) || 50; st.page = 1; load_results(frm); });
+	$(".cm-prev").on("click", () => { if (st.page > 1) { st.page -= 1; load_results(frm); } });
+	$(".cm-next").on("click", () => { if (st.page < st.pages) { st.page += 1; load_results(frm); } });
+	load_results(frm);
+}
+
+function load_results(frm) {
+	const st = frm._cm;
+	const wrap = frm.fields_dict.results_view.$wrapper;
+	const token = ++st.token;
+	wrap.find(".cm-table-wrap").css("opacity", 0.5);
+	frappe.call({
+		method: "spl_crm.spl_crm.doctype.campaign_maker.campaign_maker.get_results",
+		args: { name: frm.doc.name, page: st.page, page_size: st.size, search: st.search, picked: st.filter },
+	}).then((r) => {
+		if (token !== st.token || frm._cm !== st) return; // a newer request or another document took over
+		const d = r.message || {};
+		st.page = d.page;
+		st.pages = d.pages;
+		st.total = d.total;
+		st.picked = d.picked;
+		st.matching = d.matching;
+		paint_results(frm, d);
+	}).catch(() => wrap.find(".cm-table-wrap").css("opacity", 1));
+}
+
+function paint_results(frm, d) {
+	const st = frm._cm;
+	const wrap = frm.fields_dict.results_view.$wrapper;
+	const email = st.email;
+	const contact = email ? [["email", __("Email")]] : [["mobile_no", __("Mobile")], ["whatsapp_no", __("WhatsApp")]];
+	const head = `<tr>
+		<th style="width:36px">${__("Pick")}</th><th>${__("Party")}</th>
+		${contact.map(([, l]) => `<th>${l}</th>`).join("")}
+		<th>${__("Match")}</th><th>${__("Words found")}</th><th>${__("Missing")}</th><th>${__("Matched in")}</th></tr>`;
+	const body = (d.rows || []).map((r) => {
+		const link = frappe.utils.get_form_link(r.party_type, r.party);
+		return `<tr data-row="${esc(r.name)}">
+			<td><input type="checkbox" class="cm-pick" ${r.picked ? "checked" : ""} ${st.editable ? "" : "disabled"}></td>
+			<td><span class="text-muted">${esc(r.party_type)}</span> <a href="${esc(link)}" target="_blank">${esc(r.party)}</a><br>${esc(r.party_name)}</td>
+			${contact.map(([f]) => `<td>${esc(r[f])}</td>`).join("")}
+			<td>${Math.round(r.match_percent || 0)}% <span class="text-muted">(${r.matched_count}/${r.total_count})</span></td>
+			<td>${esc(r.words_found)}</td><td class="text-muted">${esc(r.words_missing)}</td>
+			<td title="${esc(r.snippet)}">${esc(r.matched_in)}</td></tr>`;
+	}).join("");
+	wrap.find(".cm-table-wrap").css("opacity", 1).html(
+		`<table class="table table-bordered table-sm" style="margin:0"><thead>${head}</thead><tbody>${
+			body || `<tr><td colspan="${5 + contact.length}" class="text-muted text-center">${__("No rows")}</td></tr>`
+		}</tbody></table>`
+	);
+	const first = d.matching ? (d.page - 1) * d.page_size + 1 : 0;
+	const last = Math.min(d.matching, d.page * d.page_size);
+	wrap.find(".cm-page").text(__("Page {0} of {1} · rows {2}-{3} of {4}", [d.page, d.pages, first, last, d.matching]));
+	wrap.find(".cm-prev").prop("disabled", d.page <= 1);
+	wrap.find(".cm-next").prop("disabled", d.page >= d.pages);
+	paint_summary(frm);
+	wrap.find(".cm-pick").on("change", (e) => {
+		const box = e.target;
+		const row = $(box).closest("tr").attr("data-row");
+		frappe.call({
+			method: "spl_crm.spl_crm.doctype.campaign_maker.campaign_maker.set_picked",
+			args: { name: frm.doc.name, row, picked: box.checked ? 1 : 0 },
+		}).then((r) => {
+			st.total = r.message.total;
+			st.picked = r.message.picked;
+			paint_summary(frm);
+		}).catch(() => { box.checked = !box.checked; });
+	});
+}
+
+function paint_summary(frm) {
+	const st = frm._cm;
+	const wrap = frm.fields_dict.results_view.$wrapper;
+	wrap.find(".cm-summary").text(__("{0} listed, {1} picked", [st.total, st.picked]));
+	const bulk = wrap.find(".cm-bulk").empty();
+	if (!st.editable) return;
+	const scope = st.search || st.filter !== "All" ? __("shown") : __("all");
+	for (const [label, value] of [[__("Pick {0}", [scope]), 1], [__("Unpick {0}", [scope]), 0]]) {
+		$(`<button class="btn btn-xs btn-default" style="margin-left:6px">${esc(label)}</button>`).appendTo(bulk).on("click", () => {
+			frappe.confirm(__("{0} ({1} parties, all pages)?", [label, st.matching]), () => {
+				frappe.call({
+					method: "spl_crm.spl_crm.doctype.campaign_maker.campaign_maker.set_picked_all",
+					args: { name: frm.doc.name, picked: value, search: st.search, filter: st.filter },
+				}).then(() => load_results(frm));
+			});
+		});
+	}
+}
