@@ -25,6 +25,7 @@
   "and_keywords",
   "col_kw",
   "or_keywords",
+  "box_relation",
   "sec_options",
   "max_results",
   "sec_status",
@@ -198,6 +199,14 @@
    "fieldtype": "Small Text",
    "label": "OR keywords (optional)",
    "description": "Comma separated, optional (raise the match %). NOT works here too: not india removes every party that has india."
+  },
+  {
+   "fieldname": "box_relation",
+   "fieldtype": "Select",
+   "label": "Relation between the two boxes (OR / AND)",
+   "options": "OR\nAND",
+   "default": "OR",
+   "description": "AND box = india, OR box = cannon, 6505. OR: lists india, india+cannon, india+6505 (OR words only raise the match %). AND: lists only india+cannon and india+6505 (an OR word is needed too)."
   },
   {
    "fieldname": "sec_options",

@@ -23,7 +23,7 @@ MODULE_CHECKS = (
 )
 MAX_ROWS = 5000
 # once a Campaign Maker is Locked or Closed these cannot change (go back to Draft first, System Manager only)
-FROZEN = ("objective_id", "campaign_type", "and_keywords", "or_keywords", "max_results", "skip_picked") + tuple(f for f, _b in MODULE_CHECKS)
+FROZEN = ("objective_id", "campaign_type", "and_keywords", "or_keywords", "box_relation", "max_results", "skip_picked") + tuple(f for f, _b in MODULE_CHECKS)
 
 
 RESULTS = "Campaign Maker Result"
@@ -129,7 +129,8 @@ class CampaignMaker(Document):
 		exclude = self.locked_parties() if self.skip_picked else set()
 		try:
 			res = query.search(
-				self.and_keywords, self.or_keywords, self.module_mask(), max_results=int(self.max_results), exclude=exclude
+				self.and_keywords, self.or_keywords, self.module_mask(), max_results=int(self.max_results), exclude=exclude,
+				relation=self.box_relation or query.OPTIONAL,
 			)
 		except tk.KeywordError as e:
 			frappe.throw(_(str(e)))

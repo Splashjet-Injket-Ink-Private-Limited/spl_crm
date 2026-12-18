@@ -6,7 +6,7 @@ const CM_COLORS = { Draft: "orange", Locked: "green", Closed: "gray" };
 frappe.ui.form.on("Campaign Maker", {
 	refresh(frm) {
 		frm.set_intro(
-			__("AND keywords are all required. OR keywords are optional and only raise the match %. Put NOT in front of a word to leave those parties out (canon, jaipur, not india). Whole words only: canon never finds cannon."),
+			__("Default: AND keywords are all required, OR keywords are optional and only raise the match %. Set \"Relation between the two boxes\" to AND when a party must also have at least one OR word. Put NOT in front of a word to leave those parties out (canon, jaipur, not india). Whole words only: canon never finds cannon."),
 			"blue"
 		);
 		if (frm.is_new()) return;

@@ -4,7 +4,7 @@ import unittest
 
 from spl_crm.campaign_matching import tokenizer as tk
 from spl_crm.campaign_matching import contacts, rules
-from spl_crm.campaign_matching.query import combine
+from spl_crm.campaign_matching.query import AND_RELATION, OR_RELATION, combine, qualifies
 
 LEAD, CUSTOMER, QUOTATION, OPPORTUNITY, ENQUIRY, ADDRESS = 1, 2, 4, 8, 16, 32
 
@@ -129,6 +129,31 @@ class CombineTests(unittest.TestCase):
 	def test_only_or_needs_one(self):
 		got = {p for p, _h, _m in combine(self.STATES, 0, 3)}
 		self.assertEqual(len(got), 4)
+
+	def _who(self, relation, n_and=2, n_total=3):
+		return {p[1] for p, _h, _m in combine(self.STATES, n_and, n_total, relation)}
+
+	def test_default_relation_is_the_old_behaviour(self):
+		self.assertEqual(combine(self.STATES, 2, 3), combine(self.STATES, 2, 3, OR_RELATION))
+		self.assertEqual(self._who(OR_RELATION), {"P1", "P3"})
+
+	def test_and_relation_needs_all_and_plus_one_or(self):
+		self.assertEqual(self._who(AND_RELATION), {"P1"})  # P3 has the AND words but no OR word
+
+	def test_india_cannon_6505(self):
+		# keywords: 0 india (AND box), 1 cannon, 2 6505 (OR box)
+		parties = {("L", "a"): ({0}, 1), ("L", "b"): ({0, 1}, 1), ("L", "c"): ({0, 2}, 1), ("L", "d"): ({1, 2}, 1)}
+		got = lambda rel: {p[1] for p, _h, _m in combine(parties, 1, 3, rel)}
+		self.assertEqual(got(OR_RELATION), {"a", "b", "c"})  # india | india,cannon | india,6505
+		self.assertEqual(got(AND_RELATION), {"b", "c"})  # india,cannon | india,6505
+
+	def test_one_box_only_is_the_same_for_both(self):
+		for rel in (OR_RELATION, AND_RELATION):
+			self.assertEqual(self._who(rel, 0, 3), {"P1", "P2", "P3", "P4"})  # only OR words
+			self.assertEqual(self._who(rel, 2, 2), {"P1", "P3"})  # only AND words
+
+	def test_unknown_relation_acts_as_or(self):
+		self.assertEqual(qualifies({0, 1}, 2, 3, "whatever"), qualifies({0, 1}, 2, 3, OR_RELATION))
 
 	def test_nothing_found(self):
 		self.assertEqual(combine({}, 1, 1), [])

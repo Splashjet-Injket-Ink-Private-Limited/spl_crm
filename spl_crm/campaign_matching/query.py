@@ -3,6 +3,10 @@
 Semantics (decided with Ayush):
   AND keywords are mandatory: a party must have every one.
   OR keywords are optional: they raise the match % and the rank; if there is no AND keyword a party needs at least one.
+  That is the default relation between the two boxes, "OR". The form can switch it to "AND":
+    OR   (default) india + (cannon, 6505) lists: india | india,cannon | india,6505
+    AND  every AND keyword and at least one OR keyword: india,cannon | india,6505   (india alone is left out)
+  With only one box filled both relations behave the same.
   A keyword with several words is a phrase (adjacent, in order). Whole words only, any capitals: canon is not cannon.
   The module checkboxes limit which records and fields are looked at.
   Matching is per party: "canon" in a Quotation item and "jaipur" in the party's Address both count when both are ticked.
@@ -26,28 +30,47 @@ NOTES_BIT = 128  # sources.NOTES (kept here so this module imports without Frapp
 
 Evidence = namedtuple("Evidence", "module record field snippet")
 
+# The relation between the AND box and the OR box (the values of the form's "Relation between the boxes" field).
+OR_RELATION = "OR"  # default: OR keywords only raise the rank
+AND_RELATION = "AND"  # an OR keyword is needed as well
+RELATIONS = (OR_RELATION, AND_RELATION)
+OPTIONAL = OR_RELATION
 
-def combine(states, n_and, n_total):
+
+def qualifies(found, n_and, n_total, relation=OPTIONAL):
+	"""Does a party that has these keyword indexes (0..n_and-1 are AND keywords, the rest OR) belong in the result?"""
+	found = set(found)
+	and_ok = n_and > 0 and all(j in found for j in range(n_and))
+	or_hit = any(j in found for j in range(n_and, n_total))
+	if relation == AND_RELATION:
+		if n_and and n_total > n_and:
+			return and_ok and or_hit
+		return and_ok or or_hit  # only one box is filled
+	if n_and:  # "OR": the AND box is mandatory, OR words only rank
+		return and_ok
+	return bool(found)
+
+
+def combine(states, n_and, n_total, relation=OPTIONAL):
 	"""Apply the AND / OR rule. states: {party: (set of keyword indexes found, module mask)}.
 
-	Keywords 0..n_and-1 are the AND keywords, the rest are OR keywords. Returns [(party, hits, mask)] best first.
+	Keywords 0..n_and-1 are the AND keywords, the rest are OR keywords. relation says how the two boxes join (see qualifies).
+	Returns [(party, hits, mask)] best first.
 	"""
-	need = set(range(n_and))
 	out = []
 	for party, (hits, mask) in states.items():
-		if need and not need <= hits:
-			continue
-		if not need and not hits:
+		if not qualifies(hits, n_and, n_total, relation):
 			continue
 		out.append((party, hits, mask))
 	out.sort(key=lambda x: (-len(x[1]), x[0]))
 	return out
 
 
-def search(and_text, or_text, mask, max_results=1000, check_permissions=True, exclude=None, now=time.time):
+def search(and_text, or_text, mask, max_results=1000, check_permissions=True, exclude=None, now=time.time, relation=OPTIONAL):
 	"""Run one search. Returns a dict with rows, total, skipped, facets, seconds, keywords.
 
 	exclude: {(party_type, party)} that must not appear (already picked in a Locked Campaign Maker of the same campaign).
+	relation: how the AND box and the OR box join: "OR" (default) or "AND".
 	"""
 	import frappe
 
@@ -55,6 +78,8 @@ def search(and_text, or_text, mask, max_results=1000, check_permissions=True, ex
 	from spl_crm.campaign_matching.sources import MODULE_LABELS, SOURCES, final_party, lead_customers
 
 	t0 = now()
+	if relation not in RELATIONS:
+		relation = OPTIONAL
 	and_kws, or_kws, not_kws = tk.parse_query(and_text, or_text)
 	all_kws = list(and_kws) + list(or_kws)
 	n_and = len(and_kws)
@@ -78,7 +103,7 @@ def search(and_text, or_text, mask, max_results=1000, check_permissions=True, ex
 			h, m = states.get(p, (set(), 0))
 			h |= hits
 			states[p] = (h, m | bit)
-	ranked = combine(states, n_and, len(all_kws))
+	ranked = combine(states, n_and, len(all_kws), relation)
 	ranked, left_out = rules.gate_party_types(ranked, mask)
 	ranked, not_removed = rules.drop_excluded(ranked, banned_parties(not_kws, read_mask, {p for p, _h, _m in ranked}))
 	ranked, skipped = rules.drop_locked(ranked, exclude)
@@ -104,10 +129,8 @@ def search(and_text, or_text, mask, max_results=1000, check_permissions=True, ex
 			if len(rows) >= max_results:
 				break
 			found = ev.get(p, {})
-			if n_and and any(j not in found for j in range(n_and)):
+			if not qualifies(found, n_and, len(all_kws), relation):
 				continue  # the exact word check disagrees with the scan: never show an unproven row
-			if not n_and and not found:
-				continue
 			rows.append(_row(p, labels.get(p), found, all_kws, n_and))
 	rows.sort(key=lambda r: (-r["matched_count"], order.get((r["party_type"], r["party"]), 0)))
 	return {
