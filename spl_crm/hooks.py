@@ -22,4 +22,15 @@ doc_events = {
 	"Communication": {
 		"after_insert": "spl_crm.integrations.email_intake.on_communication",
 	},
+	# SPL Email Campaign: one-click List-Unsubscribe header on campaign emails only (see email_campaign/unsubscribe.py)
+	"Email Queue": {
+		"before_insert": "spl_crm.email_campaign.unsubscribe.on_email_queue_insert",
+	},
+}
+
+# SPL Email Campaign: send a few emails a minute and keep the totals (see email_campaign/engine.py)
+scheduler_events = {
+	"cron": {
+		"* * * * *": ["spl_crm.email_campaign.engine.tick"],
+	},
 }

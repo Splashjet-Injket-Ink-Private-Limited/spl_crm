@@ -1,0 +1,399 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 11:29:11.870134",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "name": "SPL Email Campaign",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "field_order": [
+  "sb_main",
+  "title",
+  "status",
+  "campaign_maker",
+  "objective_id",
+  "cb_main",
+  "email_account",
+  "sender_name",
+  "reply_to",
+  "sb_email",
+  "email_template",
+  "subject",
+  "message",
+  "placeholders_help",
+  "attachments",
+  "sb_send",
+  "send_mode",
+  "start_at",
+  "cb_send",
+  "speed_per_minute",
+  "daily_limit",
+  "sb_stats",
+  "stats_html",
+  "sb_counts",
+  "c_total",
+  "c_pending",
+  "c_queued",
+  "c_sent",
+  "cb_counts",
+  "c_failed",
+  "c_skipped",
+  "c_unsubscribed",
+  "sb_log",
+  "last_test_on",
+  "last_test_to",
+  "tested_fingerprint",
+  "submitted_by",
+  "approved_by",
+  "approved_on",
+  "cb_log",
+  "rejected_reason",
+  "pause_reason",
+  "started_on",
+  "finished_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "sb_main",
+   "fieldtype": "Section Break",
+   "label": "Campaign"
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nPending Approval\nScheduled\nRunning\nPaused\nCompleted\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "campaign_maker",
+   "fieldtype": "Link",
+   "label": "Campaign Maker",
+   "options": "Campaign Maker",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "objective_id",
+   "fieldtype": "Link",
+   "label": "Objective",
+   "options": "Objective",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email_account",
+   "fieldtype": "Link",
+   "label": "Send From (Email Account)",
+   "options": "Email Account",
+   "description": "The account the emails go out through, e.g. the Brevo account. It must have Enable Outgoing ticked."
+  },
+  {
+   "fieldname": "sender_name",
+   "fieldtype": "Data",
+   "label": "Sender Name",
+   "description": "Shown as the sender, e.g. Splashjet Ink. Empty: the address only."
+  },
+  {
+   "fieldname": "reply_to",
+   "fieldtype": "Data",
+   "label": "Reply To",
+   "options": "Email",
+   "description": "Where replies go. Empty: the sending address."
+  },
+  {
+   "fieldname": "sb_email",
+   "fieldtype": "Section Break",
+   "label": "Email"
+  },
+  {
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "Start From Template",
+   "options": "Email Template",
+   "description": "Optional: copies the template's subject and text into the fields below (you can still edit them)."
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "length": 240
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Text Editor",
+   "label": "Email"
+  },
+  {
+   "fieldname": "placeholders_help",
+   "fieldtype": "HTML",
+   "label": "Placeholders"
+  },
+  {
+   "fieldname": "attachments",
+   "fieldtype": "Table",
+   "label": "Attachments",
+   "options": "SPL Email Campaign Attachment",
+   "description": "Every file here is attached to every email. Keep them small."
+  },
+  {
+   "fieldname": "sb_send",
+   "fieldtype": "Section Break",
+   "label": "Sending"
+  },
+  {
+   "fieldname": "send_mode",
+   "fieldtype": "Select",
+   "label": "When to Send",
+   "options": "Now\nLater",
+   "default": "Now",
+   "description": "Now: sends to everyone straight after approval (Daily Limit still applies). Later: at Start At, at the set Speed. You can also choose this in the Approve dialog."
+  },
+  {
+   "fieldname": "start_at",
+   "fieldtype": "Datetime",
+   "label": "Start At",
+   "depends_on": "eval:doc.send_mode=='Later'",
+   "mandatory_depends_on": "eval:doc.send_mode=='Later'"
+  },
+  {
+   "fieldname": "cb_send",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "speed_per_minute",
+   "fieldtype": "Int",
+   "label": "Emails per Minute",
+   "default": "20",
+   "non_negative": 1,
+   "depends_on": "eval:doc.send_mode==\"Later\""
+  },
+  {
+   "fieldname": "daily_limit",
+   "fieldtype": "Int",
+   "label": "Daily Limit for this Account",
+   "default": "300",
+   "non_negative": 1,
+   "description": "Most emails this sending account may send in one day, counting every campaign (Brevo free plan: 300)."
+  },
+  {
+   "fieldname": "sb_stats",
+   "fieldtype": "Section Break",
+   "label": "Progress"
+  },
+  {
+   "fieldname": "stats_html",
+   "fieldtype": "HTML",
+   "label": "Progress"
+  },
+  {
+   "fieldname": "sb_counts",
+   "fieldtype": "Section Break",
+   "label": "Totals",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "c_total",
+   "fieldtype": "Int",
+   "label": "Recipients",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "c_pending",
+   "fieldtype": "Int",
+   "label": "Pending",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "c_queued",
+   "fieldtype": "Int",
+   "label": "Queued",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "c_sent",
+   "fieldtype": "Int",
+   "label": "Sent",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb_counts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "c_failed",
+   "fieldtype": "Int",
+   "label": "Failed",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "c_skipped",
+   "fieldtype": "Int",
+   "label": "Skipped",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "c_unsubscribed",
+   "fieldtype": "Int",
+   "label": "Unsubscribed",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sb_log",
+   "fieldtype": "Section Break",
+   "label": "Approval and Log",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "last_test_on",
+   "fieldtype": "Datetime",
+   "label": "Last Test Sent On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "last_test_to",
+   "fieldtype": "Small Text",
+   "label": "Last Test Sent To",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "tested_fingerprint",
+   "fieldtype": "Data",
+   "label": "Tested Version",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Sent for Approval By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb_log",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rejected_reason",
+   "fieldtype": "Small Text",
+   "label": "Rejected Because",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "pause_reason",
+   "fieldtype": "Small Text",
+   "label": "Paused Because",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "finished_on",
+   "fieldtype": "Datetime",
+   "label": "Finished On",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 0,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 0,
+   "email": 0,
+   "share": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "export": 0,
+   "report": 1
+  }
+ ],
+ "autoname": "EMC-.#####",
+ "title_field": "title",
+ "track_changes": 1,
+ "search_fields": "title,status,campaign_maker",
+ "show_title_field_in_link": 1,
+ "description": "Write one email and send it to the picked parties of a Locked, Email-type Campaign Maker, a few a minute."
+}

@@ -155,9 +155,14 @@ class TestPushEndpoint(unittest.TestCase):
 
 class TestNoPolling(unittest.TestCase):
 	def test_no_scheduled_jobs(self):
+		"""The enquiry integrations are push-only: nothing of theirs is scheduled. The one scheduled job allowed is the
+		Email Campaign sender (it paces outgoing campaign emails; it reads no external source)."""
 		from spl_crm import hooks
 
-		self.assertFalse(getattr(hooks, "scheduler_events", None))
+		events = getattr(hooks, "scheduler_events", None) or {}
+		jobs = [job for group in events.values() for v in (group.values() if isinstance(group, dict) else [group]) for job in v]
+		self.assertEqual(jobs, ["spl_crm.email_campaign.engine.tick"])
+		self.assertFalse([j for j in jobs if ".integrations." in j or ".api." in j])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,158 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 11:29:11.748258",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "name": "SPL Email Settings",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "field_order": [
+  "sb_safety",
+  "test_mode",
+  "test_allowed_emails",
+  "require_approval",
+  "require_test",
+  "sb_defaults",
+  "default_email_account",
+  "default_speed",
+  "default_daily_limit",
+  "cb_defaults",
+  "hours_start",
+  "hours_end",
+  "failure_streak",
+  "sb_footer",
+  "footer"
+ ],
+ "fields": [
+  {
+   "fieldname": "sb_safety",
+   "fieldtype": "Section Break",
+   "label": "Safety"
+  },
+  {
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode",
+   "default": "1",
+   "description": "ON: campaigns only email the addresses below; everyone else is marked Skipped. Keep it ON on UAT. Switch OFF on the live site to send for real."
+  },
+  {
+   "fieldname": "test_allowed_emails",
+   "fieldtype": "Small Text",
+   "label": "Allowed Test Addresses",
+   "description": "One per line or comma separated."
+  },
+  {
+   "fieldname": "require_approval",
+   "fieldtype": "Check",
+   "label": "Sales Users Need Approval",
+   "default": "1",
+   "description": "ON: a Sales User sends a campaign for approval; a Sales Manager or System Manager approves it."
+  },
+  {
+   "fieldname": "require_test",
+   "fieldtype": "Check",
+   "label": "Require Test Email Before Approval",
+   "default": "0",
+   "description": "OFF (normal): a test email and preview are suggested, not required. ON: a campaign can be approved only after a test email of its current text was sent."
+  },
+  {
+   "fieldname": "sb_defaults",
+   "fieldtype": "Section Break",
+   "label": "Defaults for New Campaigns"
+  },
+  {
+   "fieldname": "default_email_account",
+   "fieldtype": "Link",
+   "label": "Send From (Email Account)",
+   "options": "Email Account"
+  },
+  {
+   "fieldname": "default_speed",
+   "fieldtype": "Int",
+   "label": "Emails per Minute",
+   "default": "20",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "default_daily_limit",
+   "fieldtype": "Int",
+   "label": "Daily Limit per Account",
+   "default": "300",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "cb_defaults",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hours_start",
+   "fieldtype": "Int",
+   "label": "Send From Hour",
+   "default": "9",
+   "non_negative": 1,
+   "description": "0-23. Same as Until Hour: any time of day."
+  },
+  {
+   "fieldname": "hours_end",
+   "fieldtype": "Int",
+   "label": "Send Until Hour",
+   "default": "21",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "failure_streak",
+   "fieldtype": "Int",
+   "label": "Pause After Failures in a Row",
+   "default": "10",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "sb_footer",
+   "fieldtype": "Section Break",
+   "label": "Footer"
+  },
+  {
+   "fieldname": "footer",
+   "fieldtype": "Small Text",
+   "label": "Footer Under Every Email",
+   "description": "Company name and postal address (expected by anti-spam rules). HTML allowed. The unsubscribe link is added by itself."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "export": 0,
+   "report": 0
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "export": 0,
+   "report": 0
+  }
+ ],
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "Settings for SPL Email Campaigns."
+}

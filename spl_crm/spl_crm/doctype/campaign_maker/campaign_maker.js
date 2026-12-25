@@ -31,6 +31,11 @@ frappe.ui.form.on("Campaign Maker", {
 			}
 		}
 
+		if (status === "Locked" && frm.doc.campaign_type === "Email" && ["System Manager", "Sales Manager", "Sales User"].some((r) => frappe.user_roles.includes(r))) {
+			frm.add_custom_button(__("Create Email Campaign"), () => create_email_campaign(frm)).addClass("btn-primary");
+			show_email_campaigns(frm);
+		}
+
 		if (frm.doc.last_run_on) {
 			const st = frm._cm || {};
 			const listed = st.total != null ? st.total : counts.total;
@@ -52,6 +57,38 @@ frappe.ui.form.on("Campaign Maker", {
 		}
 	},
 });
+
+// ---- Email campaign from the picked parties (spl_crm.email_campaign) ---------------------------------------------------
+
+function create_email_campaign(frm) {
+	frappe.prompt(
+		{ fieldname: "title", fieldtype: "Data", label: __("Campaign title"), reqd: 1, default: frm.doc.title },
+		(v) => frappe.call({
+			method: "spl_crm.email_campaign.api.create_from_campaign_maker",
+			args: { campaign_maker: frm.doc.name, title: v.title },
+			freeze: true,
+			freeze_message: __("Making the recipient list..."),
+		}).then((r) => {
+			const m = r.message || {};
+			const t = m.totals || {};
+			frappe.show_alert({
+				message: __("{0} people: {1} will get the email, {2} skipped (no or invalid or repeated email), {3} unsubscribed earlier.", [t.total || 0, t.Pending || 0, t.Skipped || 0, t.Unsubscribed || 0]),
+				indicator: "green",
+			}, 10);
+			frappe.set_route("Form", "SPL Email Campaign", m.name);
+		}),
+		__("Create Email Campaign"), __("Create"));
+}
+
+function show_email_campaigns(frm) {
+	frappe.call({ method: "spl_crm.email_campaign.api.campaigns_for", args: { campaign_maker: frm.doc.name } }).then((r) => {
+		const rows = r.message || [];
+		if (!rows.length || cur_frm !== frm) return;
+		const esc = frappe.utils.escape_html;
+		const links = rows.map((c) => `<a href="/app/spl-email-campaign/${encodeURIComponent(c.name)}">${esc(c.title || c.name)}</a> (${esc(__(c.status))}, ${c.c_sent || 0}/${c.c_total || 0} ${__("sent")})`);
+		frm.dashboard.add_comment(__("Email campaigns from this list: {0}", [links.join(", ")]), "blue", true);
+	});
+}
 
 function run(frm) {
 	const call = () => {
