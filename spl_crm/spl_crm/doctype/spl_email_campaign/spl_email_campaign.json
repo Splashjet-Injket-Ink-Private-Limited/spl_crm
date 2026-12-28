@@ -18,6 +18,7 @@
   "title",
   "status",
   "campaign_maker",
+  "recipient_set",
   "objective_id",
   "cb_main",
   "email_account",
@@ -88,6 +89,14 @@
    "fieldtype": "Link",
    "label": "Campaign Maker",
    "options": "Campaign Maker",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "recipient_set",
+   "fieldtype": "Link",
+   "label": "Recipient Set",
+   "options": "SPL Email Recipient Set",
    "read_only": 1,
    "in_standard_filter": 1
   },

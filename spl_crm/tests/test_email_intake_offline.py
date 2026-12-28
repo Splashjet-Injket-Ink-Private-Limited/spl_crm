@@ -86,6 +86,7 @@ Seller Name
 I found your company on IndiaMART while searching for Slash Direct Ink. I need
 Slash Direct Ink
 .
+Below are my requirements:
 Quantity: 70 Piece
 Probable Order Value: Rs. 20,000 to 50,000
 Call
@@ -193,6 +194,8 @@ class TestIndiamart(unittest.TestCase):
 		self.assertEqual((d["full_name"], d["phone"], d["city"], d["state"]), ("TEST CALLER", "+91-9800000003", "Indore", "Madhya Pradesh"))
 		self.assertEqual(d["product_of_interest"], "Slash Direct Ink")
 		self.assertIn("Probable Order Value: Rs. 20,000 to 50,000", d["enquiry_message"])
+		self.assertIn("\nQuantity: 70 Piece", d["enquiry_message"])
+		self.assertNotIn("Below are my requirements", d["enquiry_message"])
 
 	def test_buyer_email_when_given(self):
 		text = IM_PHONE_TEXT.replace("Email: Not Provided", "Email: Buyer@Example.com")
@@ -239,6 +242,64 @@ class TestRealLayouts(unittest.TestCase):
 		self.assertNotIn("business_name", d)
 		self.assertIn("Requirements till date: 0", d["enquiry_message"])
 		self.assertIn("Member since: This Month", d["enquiry_message"])
+
+
+MISSED_CALL_TEXT = """Email Template V2
+Dear Seller,
+You missed a business call from Indiamart possibly due to :
+Network Issues
+Buyer disconnected the call
+View Enquiry
+Call Now
+About the buyer
+Name:
+Test Caller
+Caller Number:
+9800000009
+Location:
+New Delhi, Delhi
+Time of call:
+05:39 PM
+Company:
+Test Traders
+Never Miss Out On Buyer Call
+Map more numbers to
+your
+PNS
+"""
+
+
+class TestMissedCall(unittest.TestCase):
+	SUBJECT = "\u260e\ufe0f 500gm Bulk Ink Solut.. Enquiry awaiting you! Check Now!"
+
+	def test_sender_is_recognised_and_promotions_are_not(self):
+		self.assertEqual(ei.classify("call-support@indiamart.com"), "indiamart")
+		self.assertIsNone(ei.classify("buyleads+instantblalerts@indiamart.com"))
+
+	def test_fields(self):
+		import datetime as dt
+
+		r = ei.parse_mail("indiamart", "call-support@indiamart.com", self.SUBJECT, [MISSED_CALL_TEXT], received_on=dt.date(2026, 12, 22))
+		d = r["data"]
+		self.assertEqual((r["source"], r["sub_source"], r["problems"]), ("Indiamart-Enquiry", "Call", []))
+		self.assertEqual((d["full_name"], d["phone"], d["business_name"]), ("Test Caller", "9800000009", "Test Traders"))
+		self.assertEqual((d["city"], d["state"]), ("New Delhi", "Delhi"))
+		self.assertNotIn("Never Miss", d["business_name"])
+		self.assertIn("500gm Bulk Ink Solut..", d["enquiry_message"])
+		self.assertIn("Missed IndiaMART call", d["enquiry_message"])
+		self.assertEqual(str(r["when"]), "2026-12-22 17:39:00")
+
+	def test_same_call_same_ref_other_day_other_ref(self):
+		import datetime as dt
+
+		a = ei.parse_mail("indiamart", "call-support@indiamart.com", self.SUBJECT, [MISSED_CALL_TEXT], received_on=dt.date(2026, 12, 22))
+		b = ei.parse_mail("indiamart", "call-support@indiamart.com", self.SUBJECT, [MISSED_CALL_TEXT], received_on=dt.date(2026, 12, 22))
+		c = ei.parse_mail("indiamart", "call-support@indiamart.com", self.SUBJECT, [MISSED_CALL_TEXT], received_on=dt.date(2026, 12, 23))
+		self.assertEqual(a["ref"], b["ref"])
+		self.assertNotEqual(a["ref"], c["ref"])
+
+	def test_other_call_support_mail_is_not_parsed(self):
+		self.assertIsNone(ei.parse_mail("indiamart", "call-support@indiamart.com", "News", ["Our newsletter"]))
 
 
 class TestParseMail(unittest.TestCase):

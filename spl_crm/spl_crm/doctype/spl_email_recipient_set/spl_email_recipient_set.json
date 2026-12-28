@@ -1,0 +1,160 @@
+{
+ "actions": [],
+ "creation": "2026-12-28 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-28 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SPL CRM",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "name": "SPL Email Recipient Set",
+ "autoname": "ESET-.#####",
+ "title_field": "title",
+ "search_fields": "title,campaign_maker",
+ "show_title_field_in_link": 1,
+ "description": "A locked list of people to email, made from a Locked Email-type Campaign Maker. Make an SPL Email Campaign from it.",
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campaign_maker",
+   "fieldtype": "Link",
+   "label": "Campaign Maker",
+   "options": "Campaign Maker",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "objective_id",
+   "fieldtype": "Link",
+   "label": "Objective",
+   "options": "Objective",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "confirmed_by",
+   "fieldtype": "Link",
+   "label": "Locked By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Locked On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_counts",
+   "fieldtype": "Section Break",
+   "label": "People"
+  },
+  {
+   "fieldname": "chosen_count",
+   "fieldtype": "Int",
+   "label": "Picked in the Campaign Maker",
+   "read_only": 1
+  },
+  {
+   "fieldname": "included_count",
+   "fieldtype": "Int",
+   "label": "In this Set (will be emailed)",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "excluded_count",
+   "fieldtype": "Int",
+   "label": "Left out",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "people_html",
+   "fieldtype": "HTML",
+   "label": "People"
+  }
+ ],
+ "field_order": [
+  "title",
+  "campaign_maker",
+  "objective_id",
+  "cb1",
+  "confirmed_by",
+  "confirmed_on",
+  "sb_counts",
+  "chosen_count",
+  "included_count",
+  "cb2",
+  "excluded_count",
+  "note",
+  "people_html"
+ ],
+ "in_create": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 0,
+   "create": 1,
+   "delete": 1,
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 0,
+   "create": 1,
+   "delete": 0,
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 0,
+   "create": 1,
+   "delete": 0,
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

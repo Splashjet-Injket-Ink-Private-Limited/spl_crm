@@ -32,7 +32,7 @@ frappe.ui.form.on("Campaign Maker", {
 		}
 
 		if (status === "Locked" && frm.doc.campaign_type === "Email" && ["System Manager", "Sales Manager", "Sales User"].some((r) => frappe.user_roles.includes(r))) {
-			frm.add_custom_button(__("Create Email Campaign"), () => create_email_campaign(frm)).addClass("btn-primary");
+			frm.add_custom_button(__("Create Email Set"), () => create_email_set(frm), __("Actions"));
 			show_email_campaigns(frm);
 		}
 
@@ -60,33 +60,52 @@ frappe.ui.form.on("Campaign Maker", {
 
 // ---- Email campaign from the picked parties (spl_crm.email_campaign) ---------------------------------------------------
 
-function create_email_campaign(frm) {
-	frappe.prompt(
-		{ fieldname: "title", fieldtype: "Data", label: __("Campaign title"), reqd: 1, default: frm.doc.title },
-		(v) => frappe.call({
-			method: "spl_crm.email_campaign.api.create_from_campaign_maker",
-			args: { campaign_maker: frm.doc.name, title: v.title },
-			freeze: true,
-			freeze_message: __("Making the recipient list..."),
-		}).then((r) => {
-			const m = r.message || {};
-			const t = m.totals || {};
-			frappe.show_alert({
-				message: __("{0} people: {1} will get the email, {2} skipped (no or invalid or repeated email), {3} unsubscribed earlier.", [t.total || 0, t.Pending || 0, t.Skipped || 0, t.Unsubscribed || 0]),
-				indicator: "green",
-			}, 10);
-			frappe.set_route("Form", "SPL Email Campaign", m.name);
-		}),
-		__("Create Email Campaign"), __("Create"));
+function create_email_set(frm) {
+	if (frm.is_dirty()) return frappe.msgprint(__("Save the form first, so the picked people are the saved ones."));
+	frappe.call({ method: "spl_crm.email_campaign.api.review_set", args: { campaign_maker: frm.doc.name }, freeze: true, freeze_message: __("Checking the email addresses...") }).then((r) => {
+		const rows = r.message || [];
+		const esc = frappe.utils.escape_html;
+		const ok = rows.filter((x) => x.status === "Pending");
+		const left = rows.filter((x) => x.status !== "Pending");
+		const d = new frappe.ui.Dialog({
+			title: __("Create Email Set"),
+			size: "large",
+			fields: [
+				{ fieldname: "title", fieldtype: "Data", label: __("Set title"), reqd: 1, default: frm.doc.title },
+				{ fieldname: "summary", fieldtype: "HTML" },
+			],
+			primary_action_label: __("Confirm and lock this Set"),
+			primary_action(v) {
+				const keep = d.$wrapper.find(".es-pick:checked").map((i, el) => $(el).data("key")).get();
+				if (!keep.length) return frappe.msgprint(__("Tick at least one person."));
+				frappe.confirm(__("Lock a Set of {0} people? A locked Set cannot be changed.", [keep.length]), () => {
+					frappe.call({ method: "spl_crm.email_campaign.api.create_set", args: { campaign_maker: frm.doc.name, title: v.title, keep }, freeze: true }).then((res) => {
+						d.hide();
+						frappe.show_alert({ message: __("Set {0} is locked.", [res.message.name]), indicator: "green" }, 6);
+						frappe.set_route("Form", "SPL Email Recipient Set", res.message.name);
+					});
+				});
+			},
+		});
+		const line = (x, box) => `<tr><td style="width:30px">${box ? `<input type="checkbox" class="es-pick" data-key="${esc(x.key)}" checked>` : ""}</td>
+			<td>${esc(x.party_name || x.party)}<div class="text-muted small">${esc(x.party_type)} ${esc(x.party)}</div></td><td>${esc(x.email)}</td>
+			<td>${box ? "" : `<span class="indicator-pill orange">${esc(x.reason)}</span>`}</td></tr>`;
+		d.fields_dict.summary.$wrapper.html(`
+			<p><b>${ok.length}</b> ${__("will be emailed")}, <b>${left.length}</b> ${__("left out")}. ${__("Untick anyone you do not want in the Set.")}</p>
+			<div style="max-height:380px;overflow:auto"><table class="table table-sm"><tbody>${ok.map((x) => line(x, true)).join("")}${left.map((x) => line(x, false)).join("")}</tbody></table></div>`);
+		d.show();
+	});
 }
 
 function show_email_campaigns(frm) {
 	frappe.call({ method: "spl_crm.email_campaign.api.campaigns_for", args: { campaign_maker: frm.doc.name } }).then((r) => {
-		const rows = r.message || [];
-		if (!rows.length || cur_frm !== frm) return;
+		const m = r.message || {};
+		if (cur_frm !== frm) return;
 		const esc = frappe.utils.escape_html;
-		const links = rows.map((c) => `<a href="/app/spl-email-campaign/${encodeURIComponent(c.name)}">${esc(c.title || c.name)}</a> (${esc(__(c.status))}, ${c.c_sent || 0}/${c.c_total || 0} ${__("sent")})`);
-		frm.dashboard.add_comment(__("Email campaigns from this list: {0}", [links.join(", ")]), "blue", true);
+		const sets = (m.sets || []).map((c) => `<a href="/app/spl-email-recipient-set/${encodeURIComponent(c.name)}">${esc(c.title || c.name)}</a> (${c.included_count || 0} ${__("people")})`);
+		const camps = (m.campaigns || []).map((c) => `<a href="/app/spl-email-campaign/${encodeURIComponent(c.name)}">${esc(c.title || c.name)}</a> (${esc(__(c.status))}, ${c.c_sent || 0}/${c.c_total || 0} ${__("sent")})`);
+		if (sets.length) frm.dashboard.add_comment(__("Email Sets from this list: {0}", [sets.join(", ")]), "blue", true);
+		if (camps.length) frm.dashboard.add_comment(__("Email campaigns from this list: {0}", [camps.join(", ")]), "blue", true);
 	});
 }
 

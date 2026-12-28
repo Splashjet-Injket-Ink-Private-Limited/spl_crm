@@ -9,8 +9,10 @@ indiamart.com) is ignored.
 Flow: Communication after_insert (hook, cheap, never raises) -> background job process() ->
 parse -> create_enquiry(). The Enquiry gets the same default owner as every other channel.
 
-Switches: Enquiry Integration Settings "Website" / "IndiaMART". Test mode there makes process()
-log what it WOULD create (Integration Request, Completed) and create nothing.
+Switches (Enquiry Integration Settings, their own, independent of the push/webhook switches):
+  "Convert info@ Emails to Enquiries"   on/off for both website and IndiaMART mail
+  "Email Conversion: Log Only (Test)"   process() logs what it WOULD create (Integration Request,
+                                        Completed) and creates nothing
 
 A mail that cannot be fully read still becomes an Enquiry with whatever was found, the raw text is
 kept, and sync_error says what is missing. An unreadable mail is never dropped silently.
@@ -26,13 +28,15 @@ from datetime import datetime
 from email.utils import parseaddr
 
 import frappe
+from frappe.utils import get_datetime
 
 from spl_crm.utils import integration_log
-from spl_crm.utils.settings import is_enabled, test_mode
+from spl_crm.utils.settings import DOCTYPE as SETTINGS
 
 EMAIL_ACCOUNT = "Info-Splashjet"
 WEBSITE_SENDERS = frozenset({"email@splashjet-ink.com", "mail@splashjet-ink.com"})
 INDIAMART_DOMAIN = "reply.indiamart.com"
+INDIAMART_CALL_SENDER = "call-support@indiamart.com"  # "You missed a business call" alerts
 LOG_SOURCE = "Email"
 MAX_MESSAGE = 10000
 MAX_TEXT = 2000
@@ -65,6 +69,8 @@ def classify(sender):
 	addr = sender_address(sender)
 	if addr in WEBSITE_SENDERS:
 		return "website"
+	if addr == INDIAMART_CALL_SENDER:
+		return "indiamart"
 	local, _, domain = addr.partition("@")
 	if domain == INDIAMART_DOMAIN and re.search(r"-\d{6,}-\d+-\d+$", local):
 		return "indiamart"
@@ -209,7 +215,7 @@ def parse_indiamart(text, subject="", sender=""):
 				break
 
 	details = []
-	for label, value in re.findall(r"(?m)^([A-Z][A-Za-z ]{2,40}?)\s*:\s*(\S.*)$", text):
+	for label, value in re.findall(r"(?m)^([A-Z][A-Za-z ]{2,40}?)[ \t]*:[ \t]*(\S.*)$", text):
 		if label.strip().lower() in _IM_SKIP_LABELS:
 			continue
 		details.append(f"{label.strip()}: {_clean(value)}")
@@ -251,13 +257,67 @@ def parse_indiamart(text, subject="", sender=""):
 	}
 
 
-def parse_mail(kind, sender, subject, candidates):
+def parse_indiamart_missed_call(text, subject="", received_on=None):
+	"""IndiaMART 'You missed a business call' alert: the buyer's name, number, place and company."""
+	text = (text or "").replace("\r", "")
+	if "missed a business call" not in text.lower():
+		return None
+	section = text.partition("About the buyer")[2].partition("Never Miss Out")[0]
+	f = _split_labelled(section, ("Name", "Caller Number", "Location", "Time of call", "Company"))
+	phone = re.sub(r"[^\d+]", "", f.get("Caller Number", ""))
+	city = state = ""
+	parts = [p.strip() for p in f.get("Location", "").split(",") if p.strip()]
+	if len(parts) >= 2:
+		city, state = parts[0], parts[-1]
+	elif parts:
+		city = parts[0]
+
+	when = None
+	call_time = _clean(f.get("Time of call"))
+	if received_on and call_time:
+		try:
+			when = datetime.combine(received_on, datetime.strptime(call_time, "%I:%M %p").time())
+		except ValueError:
+			when = None
+	product = re.sub(r"^\W+", "", re.sub(r"\s*Enquiry awaiting you.*$", "", re.sub(r"\s+", " ", subject or ""))).strip()
+	message = "\n".join(
+		["Missed IndiaMART call (buyer did not get through)"]
+		+ ([f"Product (from the mail subject, may be cut short): {product}"] if product else [])
+		+ ([f"Time of call: {call_time}"] if call_time else [])
+	)
+	data = {
+		"full_name": _clean(f.get("Name")),
+		"phone": phone,
+		"business_name": _clean(f.get("Company")),
+		"city": city,
+		"state": state,
+		"subject": _clean(subject),
+		"enquiry_message": message,
+	}
+	problems = [] if phone else ["no caller number found in the mail"]
+	key = "|".join([phone, call_time, str(received_on or "")])
+	return {
+		"ref": "imcall-" + hashlib.sha1(key.encode()).hexdigest()[:20],
+		"source": "Indiamart-Enquiry",
+		"sub_source": "Call",
+		"data": {k: v for k, v in data.items() if v not in ("", None)},
+		"when": when,
+		"problems": problems,
+	}
+
+
+def parse_mail(kind, sender, subject, candidates, received_on=None):
 	"""Try each text version of the mail (plain text, then HTML as text); keep the best parse."""
 	best = None
 	for text in candidates:
 		if not text:
 			continue
-		r = parse_website(text) if kind == "website" else parse_indiamart(text, subject, sender)
+		if kind == "website":
+			r = parse_website(text)
+		elif sender_address(sender) == INDIAMART_CALL_SENDER:
+			r = parse_indiamart_missed_call(text, subject, received_on)
+		else:
+			r = parse_indiamart(text, subject, sender)
 		if r and not r["problems"]:
 			return r
 		best = best or r
@@ -265,6 +325,14 @@ def parse_mail(kind, sender, subject, candidates):
 
 
 # ---------------------------------------------------------------- Frappe layer
+
+
+def intake_enabled():
+	return bool(frappe.db.get_single_value(SETTINGS, "custom_enable_email_intake"))
+
+
+def log_only():
+	return bool(frappe.db.get_single_value(SETTINGS, "custom_email_intake_log_only"))
 
 
 def on_communication(doc, method=None):
@@ -275,7 +343,7 @@ def on_communication(doc, method=None):
 		if doc.get("email_account") != EMAIL_ACCOUNT:
 			return
 		kind = classify(doc.get("sender"))
-		if not kind or not is_enabled(kind):
+		if not kind or not intake_enabled():
 			return
 		frappe.enqueue(
 			"spl_crm.integrations.email_intake.process",
@@ -300,16 +368,19 @@ def process(communication):
 
 	comm = frappe.get_doc("Communication", communication)
 	kind = classify(comm.sender)
-	if not kind or not is_enabled(kind):
+	if not kind or not intake_enabled():
 		return
-	candidates = [comm.get("text_content"), html_to_text(comm.get("content"))]
-	parsed = parse_mail(kind, comm.sender, comm.subject, candidates)
+	as_text, as_html = comm.get("text_content"), html_to_text(comm.get("content"))
+	# IndiaMART's plain-text part is a template stub or a cut-down copy: its HTML is the real mail
+	candidates = [as_html, as_text] if kind == "indiamart" else [as_text, as_html]
+	received = get_datetime(comm.get("communication_date") or comm.creation).date()
+	parsed = parse_mail(kind, comm.sender, comm.subject, candidates, received_on=received)
 
 	raw = {
 		"communication": comm.name,
 		"sender": comm.sender,
 		"subject": comm.subject,
-		"mail_text": (candidates[1] or candidates[0] or "")[:8000],
+		"mail_text": (as_html or as_text or "")[:8000],
 	}
 	if not parsed:
 		name = integration_log.start(LOG_SOURCE, data=raw, request_id=comm.name)
@@ -329,10 +400,16 @@ def process(communication):
 	if extra:
 		data["enquiry_message"] = ((data.get("enquiry_message") or "") + "\n" + "\n".join(extra)).strip()
 	data["enquiry_datetime"] = parsed.get("when") or comm.get("communication_date") or comm.creation
-	data["emailphone_number_enquiry_received"] = frappe.db.get_value("Email Account", EMAIL_ACCOUNT, "email_id")
+	mailbox = frappe.db.get_value("Email Account", EMAIL_ACCOUNT, "email_id")
+	data["emailphone_number_enquiry_received"] = mailbox
+	# "Enquiry Received By" links to Employee but its field default is the mailbox address, which is not an
+	# Employee id and fails link validation in a background job. Name the mailbox's employee explicitly.
+	receiver = frappe.db.get_value("Employee", {"user_id": mailbox}, "name") if mailbox else None
+	if receiver:
+		data["enquiry_received_by"] = receiver
 	raw["parsed"] = {k: v for k, v in parsed.items() if k != "when"}
 
-	if test_mode():
+	if log_only():
 		name = integration_log.start(LOG_SOURCE, data=raw, request_id=comm.name)
 		integration_log.complete(name, output={"test_mode": True, "would_create": {"source": parsed["source"], "ref": parsed["ref"], "data": data}})
 		frappe.db.commit()
