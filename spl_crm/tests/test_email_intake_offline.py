@@ -302,6 +302,215 @@ class TestMissedCall(unittest.TestCase):
 		self.assertIsNone(ei.parse_mail("indiamart", "call-support@indiamart.com", "News", ["Our newsletter"]))
 
 
+HOME_FORM = """Product Interested In: Gi-76 Ink
+Name: Test Visitor
+Business Email: visitor@example.com
+Phone Number: +977 9800000011
+
+City: kathmandu
+Country: Nepal
+
+
+Message:
+We need Gi 76 compatible ink sets.
+
+-------------------------------------
+Data Consent To Respond & Market: Consented: I agree to receive
+product updates, offers, and marketing communications from Splashjet
+via phone, email, SMS, WhatsApp or RCS regarding this enquiry.
+-------------------------------------
+
+Submitted From:
+Home Page - Enquire Now Button
+https://splashjet-ink.com
+"""
+
+CONTACT_FORM = """New Website Enquiry Received
+
+-------------------------------------
+
+Name: TEST OWNER
+Business Email: owner@example.com
+Phone Number: 9800000012
+Company / Business Name: Test photography
+City: Dhamtari
+Country: India
+
+Enquired About: General Inquiry
+
+Message:
+I Want To Pigment Ink For Epson SC6530E PLEASE CALL ME
+
+-------------------------------------
+Data Consent To Respond: Consented: I consent to Splashjet storing and
+processing the information submitted to respond to my request.
+Data Consent To Market: Consented: I agree to receive product updates,
+offers, and marketing communications from Splashjet via phone, email,
+SMS, WhatsApp or RCS regarding this enquiry.
+-------------------------------------
+
+Submitted from:
+Splashjet Ink Website
+"""
+
+LANDING_FORM = """ Landing Page Enquiry - Ink for PRO-2100 Subject: Ink for PRO-2100 Name:
+Test Lander Company Name: NA Country: India Number: +91 9800000013 Email:
+lander@example.com Ready to Import?: No Message: NA Data Consent
+To Market: Consented: I agree to receive product updates and offers from
+Splashjet by WhatsApp, email, SMS or phone. I can opt out anytime. Privacy
+Policy <https://splashjet-ink.com/privacy-policy/> -- This is a
+notification that a contact form was submitted on your website
+(Splashjet-lnk https://splashjet-ink.com).
+"""
+
+
+class TestVisitorAddressForms(unittest.TestCase):
+	def test_classified_by_subject_not_sender(self):
+		for subj in ("Website Enquiry \u2013 Gi-76 Ink", "Contact Form Enquiry \u2013 Dhamtari", "Landing Page Enquiry - Ink for PRO-2100"):
+			self.assertEqual(ei.classify("anyone@gmail.com", subj), "website", subj)
+		self.assertEqual(ei.classify("anyone@gmail.com", "Website\r\n Enquiry \u2013 folded subject"), "website")
+
+	def test_replies_forwards_and_look_alikes_are_not_enquiries(self):
+		for subj in ("Fwd: Website Enquiry \u2013 Gi-76 Ink", "RE: Website Enquiry \u2013 x", "FW: Contact Form Enquiry \u2013 x", "Website enquiries report", "Our website needs an enquiry form"):
+			self.assertIsNone(ei.classify("anyone@gmail.com", subj), subj)
+		# the old trusted senders still work, even for a Fwd: they are not originals
+		self.assertEqual(ei.classify("mail@splashjet-ink.com", "New Product Enquiry"), "website")
+		self.assertIsNone(ei.classify("mail@splashjet-ink.com", "Fwd: New Product Enquiry"))
+
+	def test_home_page_form(self):
+		r = ei.parse_mail("website", "v@gmail.com", "Website Enquiry \u2013 Gi-76 Ink", [HOME_FORM], received_on="2026-12-23")
+		d = r["data"]
+		self.assertEqual((r["source"], r["sub_source"], r["problems"]), ("Website", "Direct Enquiry", []))
+		self.assertEqual((d["full_name"], d["email"], d["phone"]), ("Test Visitor", "visitor@example.com", "+9779800000011"))
+		self.assertEqual((d["city"], d["country"], d["product_of_interest"]), ("kathmandu", "Nepal", "Gi-76 Ink"))
+		self.assertTrue(d["enquiry_message"].startswith("We need Gi 76 compatible ink sets."))
+		self.assertIn("Form: Home Page - Enquire Now Button", d["enquiry_message"])
+		self.assertEqual(d["page_url_enquiry_generated"], "https://splashjet-ink.com")
+		self.assertEqual((d["data_consent_to_response"], d["data_consent_to_market"]), (1, 1))
+
+	def test_contact_form(self):
+		r = ei.parse_mail("website", "v@gmail.com", "Contact Form Enquiry \u2013 Dhamtari", [CONTACT_FORM], received_on="2026-12-23")
+		d = r["data"]
+		self.assertEqual(r["problems"], [])
+		self.assertEqual((d["full_name"], d["business_name"], d["city"], d["country"]), ("TEST OWNER", "Test photography", "Dhamtari", "India"))
+		self.assertNotIn("product_of_interest", d)
+		self.assertIn("Pigment Ink For Epson SC6530E", d["enquiry_message"])
+		self.assertIn("Enquired about: General Inquiry", d["enquiry_message"])
+		self.assertEqual((d["data_consent_to_response"], d["data_consent_to_market"]), (1, 1))
+
+	def test_landing_page_form_flattened_in_one_paragraph(self):
+		r = ei.parse_mail("website", "v@gmail.com", "Landing Page Enquiry - Ink for PRO-2100", [LANDING_FORM], received_on="2026-12-18")
+		d = r["data"]
+		self.assertEqual(r["problems"], [])
+		self.assertEqual((d["full_name"], d["email"], d["phone"], d["country"]), ("Test Lander", "lander@example.com", "+919800000013", "India"))
+		self.assertEqual(d["product_of_interest"], "Ink for PRO-2100")
+		self.assertNotIn("business_name", d)  # "NA" is not a company
+		self.assertIn("Ready to import: No", d["enquiry_message"])
+		self.assertNotIn("Message: NA", d["enquiry_message"])
+		self.assertEqual((d["data_consent_to_response"], d["data_consent_to_market"]), (0, 1))
+
+	def test_same_submission_same_ref_different_day_different_ref(self):
+		a = ei.parse_mail("website", "v@gmail.com", "Website Enquiry \u2013 x", [HOME_FORM], received_on="2026-12-23")
+		b = ei.parse_mail("website", "v@gmail.com", "Website Enquiry \u2013 x", [HOME_FORM], received_on="2026-12-23")
+		c = ei.parse_mail("website", "v@gmail.com", "Website Enquiry \u2013 x", [HOME_FORM], received_on="2026-12-24")
+		self.assertEqual(a["ref"], b["ref"])
+		self.assertNotEqual(a["ref"], c["ref"])
+
+	def test_a_mail_with_that_subject_but_no_form_is_not_parsed(self):
+		self.assertIsNone(ei.parse_mail("website", "spam@x.com", "Website Enquiry \u2013 SEO offer", ["Hello, we can rank your website #1"]))
+
+
+EXPORT_ORIGINAL = """Business Enquiry for DTF Ink for Epson Printers
+Download App
+Hi
+Seller Name
+,
+I found your company on IndiaMART while searching for my requirement.
+Below are my requirements:
+Quantity: 5 Piece
+Call
+Chat
+Regards,
+Test Exporter
+Test Exporter
+Click to call:
++975-17000000
+Email: Not Provided
+(Please call buyer,email not available)
+Bhutan
+Additional details about me:
+Requirements till date: 0
+Member since: This Month
+"""
+
+BUYER_MESSAGE = """Dear Seller Name,
+You have a new message from
+Test Buyer
+,
+Test Traders
+regarding
+1 L Black Dtf Printing Ink
+Hi, what is the price for 100 Bottle of 1 L Black Dtf Printing Ink?
+Dec 11, 8:17 pm
+Call
+Chat
+Regards,
+Test Buyer
+Kolkata
++91-9800000021
+\U0001F4E7
+buyer@example.com
+Original Requirements
+Quantity: 100 Bottle
+Product Name: 1 L Black Dtf Printing Ink
+Probable Order Value: Rs. 1,55,000 - 1,60,000
+Description: I am interested in buying 1 L Black Dtf Printing Ink.
+Kindly send me price and other details.
+Note: Reply to this mail will be delivered to the email id (
+buyer@example.com
+) and will also be visible in your messages section on IndiaMART.
+Happy to Help: 096-9696-9696
+"""
+
+
+class TestExportAndBuyerMessages(unittest.TestCase):
+	SENDER = "buyer-895092604-117319206-1@reply.indiamart.com"
+
+	def test_re_prefix_from_indiamart_is_a_real_buyer_message(self):
+		for subj in ("Re: Buyer Details for DTF Ink", "Re: Enquiry for X from Y via IndiaMART", "Re: Export Enquiry for X"):
+			self.assertEqual(ei.classify(self.SENDER, subj), "indiamart", subj)
+		self.assertIsNone(ei.classify("someone@gmail.com", "Re: Enquiry for X"))
+
+	def test_buyer_message_fields(self):
+		import datetime as dt
+
+		r = ei.parse_mail("indiamart", self.SENDER, "Re: Buyer Details for 1 L Black Dtf Printing Ink", [BUYER_MESSAGE], received_on=dt.date(2026, 12, 11))
+		d = r["data"]
+		self.assertEqual((r["source"], r["sub_source"], r["problems"]), ("Indiamart-Enquiry", "Direct Enquiry", []))
+		self.assertEqual((d["full_name"], d["business_name"], d["phone"], d["email"], d["city"]), ("Test Buyer", "Test Traders", "+91-9800000021", "buyer@example.com", "Kolkata"))
+		self.assertEqual(d["product_of_interest"], "1 L Black Dtf Printing Ink")
+		self.assertIn("Buyer wrote: Hi, what is the price for 100 Bottle", d["enquiry_message"])
+		self.assertIn("Quantity: 100 Bottle", d["enquiry_message"])
+		self.assertIn("Description: I am interested in buying 1 L Black Dtf Printing Ink. Kindly send me price and other details.", d["enquiry_message"])
+		self.assertNotIn("Note:", d["enquiry_message"])
+		self.assertEqual(str(r["when"]), "2026-12-11 20:17:00")
+
+	def test_same_message_same_ref_a_new_message_gets_its_own(self):
+		a = ei.parse_mail("indiamart", self.SENDER, "Re: x", [BUYER_MESSAGE])
+		b = ei.parse_mail("indiamart", self.SENDER, "Re: x", [BUYER_MESSAGE])
+		c = ei.parse_mail("indiamart", self.SENDER, "Re: x", [BUYER_MESSAGE.replace("what is the price", "can you ship")])
+		self.assertEqual(a["ref"], b["ref"])
+		self.assertNotEqual(a["ref"], c["ref"])
+
+	def test_country_only_location_of_an_export_buyer(self):
+		r = ei.parse_indiamart(EXPORT_ORIGINAL, "Export Enquiry for DTF Ink for Epson Printers from Test", "test-3213000001-117319206-1@reply.indiamart.com")
+		d = r["data"]
+		self.assertEqual(r["problems"], [])
+		self.assertEqual((d["full_name"], d["phone"], d["city"]), ("Test Exporter", "+975-17000000", "Bhutan"))
+		self.assertNotIn("state", d)
+		self.assertNotIn("email", d)
+
+
 class TestParseMail(unittest.TestCase):
 	def test_prefers_the_version_that_parses_cleanly(self):
 		junk = "Dear%20%7B%7B.toname%7D%7D%2C%0A%0A%7B%7B.mail_header_line_plain_text%7D%7D"
