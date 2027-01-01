@@ -3,7 +3,7 @@
 import unittest
 
 from spl_crm.campaign_matching import tokenizer as tk
-from spl_crm.campaign_matching import contacts, rules
+from spl_crm.campaign_matching import brackets, contacts, rules
 from spl_crm.campaign_matching.query import AND_RELATION, OR_RELATION, combine, qualifies
 
 LEAD, CUSTOMER, QUOTATION, OPPORTUNITY, ENQUIRY, ADDRESS = 1, 2, 4, 8, 16, 32
@@ -254,6 +254,85 @@ class PartyTypeGateTests(unittest.TestCase):
 		self.assertTrue(rules.scan_mask(self.LEAD) & self.ENQUIRY)
 		self.assertTrue(rules.scan_mask(self.CUSTOMER) & self.ENQUIRY)
 		self.assertEqual(rules.scan_mask(self.ENQUIRY), self.ENQUIRY)
+
+
+class WildcardTests(unittest.TestCase):
+	def hit(self, keyword, text):
+		words = tk.parse_keywords(keyword)[0].words
+		found = bool(tk.field_hit(text, words))
+		if found:  # the database pattern must not be stricter than the word check
+			pattern = tk.word_pattern(words).replace("[^[:alnum:]]", r"[\W_]").replace("[[:alnum:]]", r"[^\W_]")
+			self.assertRegex(text.lower(), pattern)
+		return found
+
+	def test_starts_with(self):
+		self.assertTrue(self.hit("pri%", "Flex Printer"))
+		self.assertTrue(self.hit("PRI%", "pri"))
+		self.assertFalse(self.hit("pri%", "Supriya April"))
+
+	def test_has_anywhere(self):
+		for text in ("printer", "April", "Supriya"):
+			self.assertTrue(self.hit("%pri%", text), text)
+		self.assertFalse(self.hit("%pri%", "canon"))
+
+	def test_phrase(self):
+		self.assertTrue(self.hit("print% ink sell%", "Printer Ink Seller"))
+		self.assertTrue(self.hit("%rint% ink", "Printing ink"))
+		self.assertFalse(self.hit("print% ink", "Printer and Ink"))
+
+	def test_rules(self):
+		for bad in ("pr%", "%ab%", "%pri", "%"):
+			with self.assertRaises(tk.KeywordError, msg=bad):
+				tk.parse_keywords(bad)
+		self.assertEqual(tk.parse_keywords("100% cotton")[0].words, ("100", "cotton"))
+		self.assertEqual(tk.parse_keywords("abc%def")[0].words, ("abc", "def"))
+
+	def test_in_bracket_and_not(self):
+		_a, _o, n, groups = brackets.parse_search("(pri%, canon), not xer%", "")
+		self.assertEqual([k.words for k in n], [("xer%",)])
+		self.assertEqual(groups, [(0, 1)])
+
+
+class BracketTests(unittest.TestCase):
+	def listed(self, and_text, or_text, has, relation=AND_RELATION):
+		a, o, _n, groups = brackets.parse_search(and_text, or_text)
+		words = [k.text.lower() for k in a + o]
+		found = {words.index(w) for w in has}
+		return qualifies(found, len(a), len(words), relation, groups)
+
+	def test_one_of_bracket_plus_or_word(self):
+		a, o = "(Madhya Pradesh, Uttar Pradesh, Maharashtra)", "xerox, canon"
+		self.assertTrue(self.listed(a, o, ["uttar pradesh", "canon"]))
+		self.assertTrue(self.listed(a, o, ["maharashtra", "canon"]))
+		self.assertFalse(self.listed(a, o, ["maharashtra"]))
+		self.assertFalse(self.listed(a, o, ["xerox"]))
+		self.assertTrue(self.listed(a, o, ["maharashtra"], OR_RELATION))
+
+	def test_bracket_and_required_word(self):
+		a, o = "(something, other), ram", "copy"
+		self.assertTrue(self.listed(a, o, ["something", "ram", "copy"]))
+		self.assertTrue(self.listed(a, o, ["other", "ram", "copy"]))
+		self.assertFalse(self.listed(a, o, ["something", "copy"]))
+
+	def test_two_brackets(self):
+		self.assertTrue(self.listed("(a, b), (c, d)", "", ["b", "c"]))
+		self.assertFalse(self.listed("(a, b), (c, d)", "", ["a", "b"]))
+
+	def test_without_brackets_same_as_before(self):
+		for and_text, or_text in (("canon, jaipur, not india", "lead"), ('"not working", canon', "-x"), ("", "a, b")):
+			*old, groups = brackets.parse_search(and_text, or_text)
+			self.assertEqual(tuple(old), tk.parse_query(and_text, or_text))
+			self.assertEqual(groups, [(i,) for i in range(len(old[0]))])
+
+	def test_score_counts_a_bracket_once(self):
+		self.assertEqual(brackets.score({0, 1, 2}, 2, [(0, 1)]), 2)
+
+	def test_bad_brackets(self):
+		for bad in ("(a, b", "a, b)", "((a), b)", "()", "(a) b", "a (b)", "(a, not b)", "not (a, b)"):
+			with self.assertRaises(tk.KeywordError, msg=bad):
+				brackets.parse_search(bad, "")
+		with self.assertRaises(tk.KeywordError):
+			brackets.parse_search("(a, b)", "a")
 
 
 class NotKeywordTests(unittest.TestCase):

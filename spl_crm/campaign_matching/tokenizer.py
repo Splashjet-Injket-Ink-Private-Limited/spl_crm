@@ -6,6 +6,7 @@ Rules (decided with Ayush):
   - case-insensitive (NFKC + casefold);
   - every character that is not a letter or digit splits words (space - . / , _ @ ...), so "Canon-Inc." has the words canon, inc;
   - exact words only: "can" is not "canon", "cannon" is not "canon". No stemming, no stop words, no fuzzy matching;
+  - unless the keyword says so: pri% is any word that starts with pri, %pri% any word that has pri in it (3+ letters);
   - a keyword with several words is a phrase: the words must be next to each other, in order, in one field;
   - an e-mail address is also indexed as one word (the whole address), a phone number as its digits (and its last 10 digits).
 """
@@ -172,6 +173,28 @@ def parse_keywords(raw):
 	return out
 
 
+# a word with a % stuck to it: pri%, %pri%. A % between two words (a%b) only separates them, as any punctuation does.
+_MARKED = re.compile(rf"(?<!{_WORD.pattern[:-1]})(%*)({_WORD.pattern})(%*)(?!{_WORD.pattern[:-1]})")
+MIN_WILDCARD = 3
+
+
+def _marked_words(item, norm):
+	"""The words of a keyword with its wildcards kept on them ("pri%", "%pri%"). A number like 100% stays a plain word."""
+	out, pos = [], 0
+	for m in _MARKED.finditer(norm):
+		before, word, after = bool(m.group(1)), m.group(2), bool(m.group(3))
+		if not (before or after) or (word.isdigit() and not before):
+			continue
+		if not after:
+			raise KeywordError(f"Use {word}% (starts with) or %{word}% (has it anywhere), not {item}")
+		if len(word) < MIN_WILDCARD:
+			raise KeywordError(f"A word with % needs at least {MIN_WILDCARD} letters: {item}")
+		out += [w for w in _WORD.findall(norm[pos : m.start()]) if len(w) <= MAX_WORD]
+		out.append(("%" if before else "") + word + "%")
+		pos = m.end()
+	return tuple(out + [w for w in _WORD.findall(norm[pos:]) if len(w) <= MAX_WORD])
+
+
 def _keyword_words(item):
 	norm = _norm(item).strip()
 	if _EMAIL.fullmatch(norm):
@@ -180,7 +203,16 @@ def _keyword_words(item):
 		digits = re.sub(r"\D", "", norm)
 		if 7 <= len(digits) <= 15:
 			return ((digits[-10:] if len(digits) > 10 else digits),)
-	return tuple(w for w in _WORD.findall(norm) if len(w) <= MAX_WORD)
+	return _marked_words(item, norm)
+
+
+def word_matches(word, wanted):
+	"""Is this word of a text the wanted keyword word (which may be pri% or %pri%)?"""
+	if not wanted.endswith("%"):
+		return word == wanted
+	if wanted.startswith("%"):
+		return wanted[1:-1] in word
+	return word.startswith(wanted[:-1])
 
 
 def check_query(and_keywords, or_keywords, not_keywords=()):
@@ -201,9 +233,8 @@ def find_phrase(seq, words):
 	n = len(words)
 	if n == 0 or n > len(seq):
 		return -1
-	first = words[0]
 	for i in range(len(seq) - n + 1):
-		if seq[i] == first and tuple(seq[i : i + n]) == tuple(words):
+		if all(word_matches(seq[i + j], w) for j, w in enumerate(words)):
 			return i
 	return -1
 
@@ -223,7 +254,7 @@ def field_hits(text, wordsets, phone=False):
 	out = {}
 	for key, words in wordsets.items():
 		n = len(words)
-		if n == 1:
+		if n == 1 and not words[0].endswith("%"):
 			w = words[0]
 			if pos is None:
 				pos = {}
@@ -270,9 +301,18 @@ def word_pattern(words):
 	tokenizer accepts; the exact check is field_hits() on the rows that are shown.
 	"""
 	parts = []
-	for w in words:
-		if w.isdigit() and 7 <= len(w) <= 15:  # a phone number: digits may be separated by spaces, dashes, dots
-			parts.append("[^[:alnum:]]*".join(w))
+	for i, w in enumerate(words):
+		before, after, w = w.startswith("%"), w.endswith("%"), w.strip("%")
+		if w.isdigit() and 7 <= len(w) <= 15 and not (before or after):  # a phone number: digits may be separated
+			part = "[^[:alnum:]]*".join(w)
 		else:
-			parts.append(_REGEX_SPECIAL.sub(r"\\\1", w))
-	return "(?<![[:alnum:]])" + "[^[:alnum:]]+".join(parts) + "(?![[:alnum:]])"
+			part = _REGEX_SPECIAL.sub(r"\\\1", w)
+		# a wildcard at an outer end needs nothing there; inside a phrase it must run to the end of its word
+		if before and i:
+			part = "[[:alnum:]]*" + part
+		if after and i < len(words) - 1:
+			part += "[[:alnum:]]*"
+		parts.append(part)
+	head = "" if words[0].startswith("%") else "(?<![[:alnum:]])"
+	tail = "" if words[-1].endswith("%") else "(?![[:alnum:]])"
+	return head + "[^[:alnum:]]+".join(parts) + tail

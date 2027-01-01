@@ -7,6 +7,7 @@ Semantics (decided with Ayush):
     OR   (default) india + (cannon, 6505) lists: india | india,cannon | india,6505
     AND  every AND keyword and at least one OR keyword: india,cannon | india,6505   (india alone is left out)
   With only one box filled both relations behave the same.
+  A bracket in the AND box means any one of its words is enough: (assam, tripura), xerox. See brackets.py.
   A keyword with several words is a phrase (adjacent, in order). Whole words only, any capitals: canon is not cannon.
   The module checkboxes limit which records and fields are looked at.
   Matching is per party: "canon" in a Quotation item and "jaipur" in the party's Address both count when both are ticked.
@@ -21,6 +22,7 @@ shown without proof. combine() is pure and tested offline.
 import time
 from collections import namedtuple
 
+from spl_crm.campaign_matching import brackets
 from spl_crm.campaign_matching import tokenizer as tk
 from spl_crm.campaign_matching.tokenizer import KeywordError
 
@@ -37,10 +39,12 @@ RELATIONS = (OR_RELATION, AND_RELATION)
 OPTIONAL = OR_RELATION
 
 
-def qualifies(found, n_and, n_total, relation=OPTIONAL):
+def qualifies(found, n_and, n_total, relation=OPTIONAL, groups=None):
 	"""Does a party that has these keyword indexes (0..n_and-1 are AND keywords, the rest OR) belong in the result?"""
 	found = set(found)
-	and_ok = n_and > 0 and all(j in found for j in range(n_and))
+	if groups is None:  # no brackets: every AND keyword is its own group
+		groups = [(j,) for j in range(n_and)]
+	and_ok = n_and > 0 and all(any(j in found for j in g) for g in groups)
 	or_hit = any(j in found for j in range(n_and, n_total))
 	if relation == AND_RELATION:
 		if n_and and n_total > n_and:
@@ -51,18 +55,20 @@ def qualifies(found, n_and, n_total, relation=OPTIONAL):
 	return bool(found)
 
 
-def combine(states, n_and, n_total, relation=OPTIONAL):
+def combine(states, n_and, n_total, relation=OPTIONAL, groups=None):
 	"""Apply the AND / OR rule. states: {party: (set of keyword indexes found, module mask)}.
 
 	Keywords 0..n_and-1 are the AND keywords, the rest are OR keywords. relation says how the two boxes join (see qualifies).
 	Returns [(party, hits, mask)] best first.
 	"""
+	if groups is None:
+		groups = [(j,) for j in range(n_and)]
 	out = []
 	for party, (hits, mask) in states.items():
-		if not qualifies(hits, n_and, n_total, relation):
+		if not qualifies(hits, n_and, n_total, relation, groups):
 			continue
 		out.append((party, hits, mask))
-	out.sort(key=lambda x: (-len(x[1]), x[0]))
+	out.sort(key=lambda x: (-brackets.score(x[1], n_and, groups), x[0]))
 	return out
 
 
@@ -80,7 +86,7 @@ def search(and_text, or_text, mask, max_results=1000, check_permissions=True, ex
 	t0 = now()
 	if relation not in RELATIONS:
 		relation = OPTIONAL
-	and_kws, or_kws, not_kws = tk.parse_query(and_text, or_text)
+	and_kws, or_kws, not_kws, groups = brackets.parse_search(and_text, or_text)
 	all_kws = list(and_kws) + list(or_kws)
 	n_and = len(and_kws)
 	patterns = [tk.word_pattern(k.words) for k in all_kws]
@@ -103,7 +109,7 @@ def search(and_text, or_text, mask, max_results=1000, check_permissions=True, ex
 			h, m = states.get(p, (set(), 0))
 			h |= hits
 			states[p] = (h, m | bit)
-	ranked = combine(states, n_and, len(all_kws), relation)
+	ranked = combine(states, n_and, len(all_kws), relation, groups)
 	ranked, left_out = rules.gate_party_types(ranked, mask)
 	ranked, not_removed = rules.drop_excluded(ranked, banned_parties(not_kws, read_mask, {p for p, _h, _m in ranked}))
 	ranked, skipped = rules.drop_locked(ranked, exclude)
@@ -129,9 +135,9 @@ def search(and_text, or_text, mask, max_results=1000, check_permissions=True, ex
 			if len(rows) >= max_results:
 				break
 			found = ev.get(p, {})
-			if not qualifies(found, n_and, len(all_kws), relation):
+			if not qualifies(found, n_and, len(all_kws), relation, groups):
 				continue  # the exact word check disagrees with the scan: never show an unproven row
-			rows.append(_row(p, labels.get(p), found, all_kws, n_and))
+			rows.append(_row(p, labels.get(p), found, all_kws, n_and, groups))
 	rows.sort(key=lambda r: (-r["matched_count"], order.get((r["party_type"], r["party"]), 0)))
 	return {
 		"rows": rows,
@@ -173,10 +179,13 @@ def banned_parties(not_kws, read_mask, candidates):
 	return banned
 
 
-def _row(party, label, found, kws, n_and):
-	total = len(kws)
+def _row(party, label, found, kws, n_and, groups):
+	# a bracket counts once, and its other words are not reported as missing
+	total = len(groups) + len(kws) - n_and
+	met = brackets.score(found, n_and, groups)
 	have = [k.text for i, k in enumerate(kws) if i in found]
-	miss = [k.text for i, k in enumerate(kws) if i not in found]
+	miss = [" / ".join(kws[i].text for i in g) for g in groups if not any(i in found for i in g)]
+	miss += [k.text for i, k in enumerate(kws) if i >= n_and and i not in found]
 	places, snippets = [], []
 	for i in sorted(found):
 		for ev in found[i][:MAX_EVIDENCE]:
@@ -190,9 +199,9 @@ def _row(party, label, found, kws, n_and):
 		"snippet": " | ".join(snippets)[:1000],
 		"words_found": ", ".join(have),
 		"words_missing": ", ".join(miss),
-		"matched_count": len(have),
+		"matched_count": met,
 		"total_count": total,
-		"match_percent": round(100.0 * len(have) / total, 1) if total else 0,
+		"match_percent": round(100.0 * met / total, 1) if total else 0,
 	}
 
 

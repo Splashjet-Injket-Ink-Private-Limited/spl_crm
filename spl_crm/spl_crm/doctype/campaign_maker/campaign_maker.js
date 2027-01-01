@@ -6,10 +6,15 @@ const CM_COLORS = { Draft: "orange", Locked: "green", Closed: "gray" };
 frappe.ui.form.on("Campaign Maker", {
 	refresh(frm) {
 		frm.set_intro(
-			__("Default: AND keywords are all required, OR keywords are optional and only raise the match %. Set \"Relation between the two boxes\" to AND when a party must also have at least one OR word. Put NOT in front of a word to leave those parties out (canon, jaipur, not india). Whole words only: canon never finds cannon."),
+			__("Default: AND keywords are all required, OR keywords are optional and only raise the match %. Set \"Relation between the two boxes\" to AND when a party must also have at least one OR word. Put NOT in front of a word to leave those parties out (canon, jaipur, not india). Whole words only: canon never finds cannon.") + " " + __("In the AND box, words inside a bracket mean any one of them is enough: (Assam, Tripura), xerox.") + " " + __("pri% finds words that start with pri, %pri% words that have pri anywhere (3 letters or more)."),
 			"blue"
 		);
-		if (frm.is_new()) return;
+		if (frm.is_new()) {
+			// the form is reused between records: drop the list of the one viewed before (and any reply still on its way)
+			frm._cm = null;
+			frm.fields_dict.results_view.$wrapper.empty();
+			return;
+		}
 		const status = frm.doc.status || "Draft";
 		frm.page.set_indicator(__(status), CM_COLORS[status] || "blue");
 		const manager = frappe.user_roles.includes("System Manager") || frappe.session.user === "Administrator";

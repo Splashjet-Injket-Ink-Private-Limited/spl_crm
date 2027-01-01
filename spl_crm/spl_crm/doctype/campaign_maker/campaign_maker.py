@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from spl_crm.campaign_matching import contacts, rules
+from spl_crm.campaign_matching import brackets, contacts, rules
 from spl_crm.campaign_matching import sources as S
 from spl_crm.campaign_matching import tokenizer as tk
 
@@ -92,7 +92,7 @@ class CampaignMaker(Document):
 			if was != rules.DRAFT and not self.flags.status_change_ok:
 				self._check_frozen(before)
 		try:
-			tk.parse_query(self.and_keywords, self.or_keywords)
+			brackets.parse_search(self.and_keywords, self.or_keywords)
 		except tk.KeywordError as e:
 			frappe.throw(_(str(e)))
 		if not (self.check_lead or self.check_customer or self.check_enquiry):
